@@ -14,7 +14,7 @@ from .adapter import model_scene
 from .backends import prepare
 from .core import AMBIGUOUS, MISS, TIE_LDU, compare
 from .preview import preview
-from .reference import load_reference
+from .reference import load_reference, sampler
 
 
 def digest(path):
@@ -75,14 +75,20 @@ def measure(source, spec, parts, *, backend, outdir):
             counts = {k: int(arrays[k].sum()) for k in ('both', 'reference_only', 'actual_only')}
             counts.update(neither=int((~arrays['valid_actual'] & ~arrays['valid_reference']).sum()),
                           ambiguous=int((arrays['instance'] == AMBIGUOUS).sum()))
-            manifest['views'].append(dict(name=name, shape=list(sensor.shape), data=data, preview=image, counts=counts,
+            extrema = {}
+            if counts['both']:
+                d = arrays['delta']
+                for label, choose in [('min', np.nanargmin), ('max', np.nanargmax)]:
+                    y, x = np.unravel_index(choose(d), d.shape)
+                    extrema[label] = dict(row=int(y), col=int(x), delta=float(d[y, x]), instance=int(arrays['instance'][y, x]))
+            manifest['views'].append(dict(name=name, shape=list(sensor.shape), data=data, preview=image, counts=counts, extrema=extrema,
                                           data_sha256=digest(stage/data), preview_sha256=digest(stage/image)))
         _json(stage/'manifest.json', manifest)
         if dest.exists() or dest.is_symlink():
             raise ValueError(f'Destination appeared during measurement: {dest}')
         stage.rename(dest)
     return dict(manifest=str(dest/'manifest.json'), backend=backend, model=model,
-                views=[{k: v[k] for k in ('name', 'counts', 'preview')} for v in manifest['views']], timings_ms=timings)
+                views=[{k: v[k] for k in ('name', 'counts', 'extrema', 'preview')} for v in manifest['views']], timings_ms=timings)
 
 
 def probe(bundle, view, row, col):
@@ -102,10 +108,16 @@ def probe(bundle, view, row, col):
     data, table = root/f'view-{index:03}.npz', root/'instances.json'
     if digest(data) != entry['data_sha256'] or digest(table) != manifest['instances_sha256']:
         raise ValueError('Shape bundle data or instance table changed')
+    result = {}
     with np.load(data, allow_pickle=False) as arrays:
-        result = {k: (float(x) if np.isfinite(x) else None) for k in ('reference', 'actual', 'delta')
-                  for x in [arrays[k][row, col]]}
+        for key in ('reference', 'actual', 'delta'):
+            value = arrays[key][row, col]
+            result[key] = float(value) if np.isfinite(value) else None
         owner = int(arrays['instance'][row, col])
     record = json.loads(table.read_text(encoding='utf-8'))[owner] if owner >= 0 else None
+    ray = sampler(manifest['reference']['spec']['views'][index]).rays_at(np.array([row*w+col]))
+    for key in ('actual', 'reference'):
+        distance = result[key]
+        result[key+'_point'] = None if distance is None else (ray.origins[0]+distance*ray.directions[0]).tolist()
     return dict(view=view, row=row, col=col, units='LDU', **result, instance=owner, placement=record,
                 ownership='miss' if owner == MISS else 'ambiguous' if owner == AMBIGUOUS else 'checked')

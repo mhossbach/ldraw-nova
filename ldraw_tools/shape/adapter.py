@@ -20,7 +20,13 @@ def library_parts(root, shadows):
     # An indexed library is already usable read-only, including on Windows without symlink rights.
     index = root / 'parts.lst'
     if not index.is_file():
-        return get_parts(root, shadows=shadows)
+        try:
+            return get_parts(root, shadows=shadows)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                raise ValueError('Windows denied library-cache symlinks. Use an indexed library '
+                                 '(parts.lst alongside parts/ and p/) or enable symlinks.') from exc
+            raise
     parts = Parts(index)
     for source in shadow_paths(shadows):
         parts.add_connection_shadow(source)
@@ -115,7 +121,7 @@ def model_scene(source, parts):
         source_map = context['identity'].map(model, parts, instance_limit=MAX_INSTANCES)
         raw = text.encode('utf-8')
     elif path.suffix.lower() in ('.ldr', '.mpd'):
-        model = parse_source(path)
+        model = parse_source(path, raw=raw)
     else:
         raise ValueError('Expected an MPD/LDR assembly or JSON construction plan')
     _check_records(raw.decode('utf-8-sig').splitlines(), path.name)

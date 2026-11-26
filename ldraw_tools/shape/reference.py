@@ -22,6 +22,12 @@ def registration(matrix):
     return tx
 
 
+def sampler(view):
+    if view['kind'] != 'orthographic':
+        raise ValueError(f'Unsupported sampler: {view["kind"]}')
+    return Orthographic(**{k: v for k, v in view.items() if k not in ('name', 'kind')})
+
+
 def load_reference(path):
     path = Path(path)
     spec_bytes = path.read_bytes()
@@ -35,7 +41,7 @@ def load_reference(path):
     for view in spec['views']:
         if view['name'] in views:
             raise ValueError(f'Duplicate view name: {view["name"]}')
-        views[view['name']] = Orthographic(**{k: v for k, v in view.items() if k not in ('name', 'kind')})
+        views[view['name']] = sampler(view)
     file = path.parent / spec['mesh']
     fmt = file.suffix.lower().lstrip('.')
     if fmt not in ('obj', 'ply', 'stl'):
@@ -44,6 +50,8 @@ def load_reference(path):
         import trimesh
     except ImportError as exc:
         raise ValueError('Reference import needs trimesh; install the shape or shape-oracle extra') from exc
+    if file.stat().st_size > 256*1024*1024:
+        raise ValueError('Reference mesh exceeds 256 MiB; simplify or crop the source first')
     raw = file.read_bytes()
     try:
         model = trimesh.load(io.BytesIO(raw), file_type=fmt, process=False, skip_materials=True)
@@ -51,6 +59,8 @@ def load_reference(path):
         raise ValueError(f'Invalid {fmt} mesh {file.name}: {exc}') from exc
     if not isinstance(model, trimesh.Trimesh) or not len(model.faces):
         raise ValueError('Expected a single nonempty mesh, not a scene or point cloud')
+    if len(model.faces) > 4_000_000 or model.faces.min() < 0 or model.faces.max() >= len(model.vertices):
+        raise ValueError('Invalid face indices or reference exceeds four million triangles')
     scene = Scene.single(model.triangles @ tx[:3, :3].T + tx[:3, 3])
     info = dict(spec=spec, spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
                 mesh_sha256=hashlib.sha256(raw).hexdigest(), triangles=len(model.faces))

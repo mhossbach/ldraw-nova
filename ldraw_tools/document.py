@@ -172,9 +172,11 @@ def physical_context(model, parts, section=None, colour=None):
     return assembly_view(model, section, colour), overlay
 
 
-def parse_source(path):
+def parse_source(path, *, raw=None):
+    """Optionally parse frozen bytes when a consumer fingerprints the measured input."""
     path = Path(path)
-    raw = path.read_bytes()
+    if raw is None:
+        raw = path.read_bytes()
     result = parse_model_result(raw.decode("utf-8-sig"), name=path.name, source=path)
     if result.model is None or any(str(d.severity) == "error" for d in result.diagnostics):
         raise ValueError("Cannot recover a structurally invalid MPD: " + "; ".join(d.message for d in result.diagnostics))

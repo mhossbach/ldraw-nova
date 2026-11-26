@@ -44,6 +44,8 @@ def test_shape_bundle_and_probe(tmp_path, backend):
     checked = probe(out, 'top', 4, 15)
     assert checked['ownership'] == 'checked' and checked['placement']['plan_path'] == 'shifted/skin'
     assert checked['delta'] == pytest.approx(1.5)
+    np.testing.assert_allclose(checked['actual_point'], [15.5, 5.25, 4.5])
+    assert view['extrema']['max']['delta'] == pytest.approx(1.5)
     only = probe(out, 'top', 4, 12)
     assert only['ownership'] == 'miss' and only['reference'] is not None and only['delta'] is None
     with pytest.raises(ValueError, match='outside'):

@@ -36,6 +36,19 @@ def test_ties_are_between_owners_not_diagonal_facets(backend, offset, expected):
     assert hit.depth.item() == pytest.approx(10)
 
 
+def test_shared_boundary_of_different_parts_is_ambiguous(backend):
+    scene = Scene([square()], [Instance(0, np.eye(3), [x, 0, 0]) for x in (-2, 2)])
+    hits = prepare(scene, backend).cast(Rays([[0, -10, 0]], [0, 1, 0]))
+    assert hits.owner.item() == -2 and hits.depth.item() == pytest.approx(10.)
+
+
+def test_float32_collapse_is_not_a_miss():
+    pytest.importorskip('embreex')
+    scene = Scene.single(square()+[1e12, 0, 0])
+    with pytest.raises(ValueError, match='collapses'):
+        prepare(scene, 'embree')
+
+
 def test_sampling_and_differences(backend):
     # Rotate both scene and sensor out of all principal planes.
     c, s = np.cos(.37), np.sin(.37)

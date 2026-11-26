@@ -53,6 +53,20 @@ def test_registered_open_reference():
     np.testing.assert_array_equal(ref.meshes[0].max(axis=(0, 1)), [18, 5, 7])
 
 
+@pytest.mark.parametrize('fmt', ['stl', 'ply'])
+def test_binary_reference_formats(fmt, tmp_path):
+    trimesh = pytest.importorskip('trimesh')
+    spec = json.loads((FIX/'reference.json').read_text())
+    spec['mesh'] = f'plane.{fmt}'
+    external = trimesh.Trimesh(vertices=[[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces=[[0, 1, 2]], process=False)
+    external.export(tmp_path/spec['mesh'])
+    path = tmp_path/'spec.json'
+    path.write_text(json.dumps(spec))
+    ref, _, _ = load_reference(path)
+    np.testing.assert_array_equal(ref.meshes[0].min(axis=(0, 1)), [1, 0, 1])
+    np.testing.assert_array_equal(ref.meshes[0].max(axis=(0, 1)), [3, 0, 3])
+
+
 def test_invalid_reference_specs(tmp_path):
     with pytest.raises(ValueError, match='uniform'):
         registration(np.diag([1, 2, 1, 1]))

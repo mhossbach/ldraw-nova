@@ -69,7 +69,11 @@ class LocalEmbree:
         self.scene, self.accel, self.normals = scene, [], []
         for tri in scene.meshes:
             bvh = EmbreeScene(robust=True)
-            geometry = TriangleMesh(bvh, _float32(tri))
+            vertices = _float32(tri)
+            rounded = vertices.astype(np.float64)
+            if not np.cross(rounded[:, 1]-rounded[:, 0], rounded[:, 2]-rounded[:, 0]).any(axis=1).all():
+                raise ValueError('A triangle collapses at Embree precision; rebase coordinates or use rtree')
+            geometry = TriangleMesh(bvh, vertices)
             bvh.run(np.zeros((1, 3), 'f4'), np.array([[1, 0, 0]], 'f4'))  # commit lazy BVH
             self.accel.append((bvh, geometry))
             self.normals.append(np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]))
@@ -109,6 +113,8 @@ class TriangleOracle:
     """Independent float64 all-hit implementation; slow on oblique dense views."""
     def __init__(self, scene):
         from trimesh.triangles import bounds_tree, normals
+        if sum(len(scene.meshes[i.mesh]) for i in scene.instances) > 2_000_000:
+            raise ValueError('Oracle exceeds two million placed faces; use embree or measure a smaller assembly')
         meshes = [scene.meshes[i.mesh] @ i.matrix.T+i.position for i in scene.instances]
         self.tri = np.concatenate(meshes)
         self.owner = np.repeat(np.arange(len(meshes), dtype=np.int32), [len(m) for m in meshes])

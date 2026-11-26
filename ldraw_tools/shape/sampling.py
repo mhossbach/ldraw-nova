@@ -20,10 +20,12 @@ class Orthographic:
             raise ValueError('Pixel pitch must be positive and finite in LDU')
         self.pitch, self.shape = pitch, (height, width)
 
+    def rays_at(self, indices):
+        y, x = np.divmod(indices, self.shape[1])
+        origins = self.corner + self.pitch*((x[:, None]+.5)*self.u + (y[:, None]+.5)*self.v)
+        return Rays(origins, self.direction)
+
     def batches(self, size=8192):
         h, w = self.shape
         for start in range(0, h*w, size):
-            ix = np.arange(start, min(start+size, h*w))
-            y, x = np.divmod(ix, w)
-            origins = self.corner + self.pitch*((x[:, None]+.5)*self.u + (y[:, None]+.5)*self.v)
-            yield Rays(origins, self.direction)
+            yield self.rays_at(np.arange(start, min(start+size, h*w)))
