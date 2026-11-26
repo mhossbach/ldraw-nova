@@ -339,6 +339,26 @@ Render review views and export a LeoCAD BOM
 
 Hidden from `--help`; their guides say when to use them.
 
+### `shape`
+
+#### `shape measure`
+
+Measure first-hit distances; does not validate or modify the model
+
+- `SOURCE`: JSON plan or MPD/LDR assembly
+- `--reference` (required): Versioned registration and sensor specification (JSON)
+- `--outdir` (required): New directory for arrays, previews and provenance
+- `--backend {embree,rtree}` (default embree)
+
+#### `shape probe`
+
+Read one pixel and its physical placement from a measurement bundle
+
+- `BUNDLE`
+- `--view` (required)
+- `--row` (required): Zero-based row
+- `--col` (required): Zero-based column
+
 ### `discover`
 
 #### `discover index`

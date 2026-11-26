@@ -23,7 +23,7 @@ from .connectivity import connection_report, metadata_summary, snap_report, appl
 from .workflow import build_checked, check_model, model_name, review as review_model
 
 
-SPECIALIST = {"discover", "spaceship", "manual", "mechanism", "catalog", "design", "part-board", "index",
+SPECIALIST = {"shape", "discover", "spaceship", "manual", "mechanism", "catalog", "design", "part-board", "index",
               "export-parts-descriptions", "spec", "sections", "study", "extract", "matrix", "profiles", "inspect",
               "bom", "compare-bom", "snap", "connectors", "cad-check", "glb"}
 
@@ -89,6 +89,18 @@ def parser():
     shadows.add_argument("--shadow", action="append", help="LDCad directory/zip/csl; repeatable, replaces LDRAW_SHADOW or ./data/offLibShadow")
     shadows.add_argument("--no-shadow", action="store_true", help="Disable external shadow metadata")
     commands = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    shape = commands.add_parser('shape', help='Measure an assembly against a registered reference surface')
+    measurements = shape.add_subparsers(dest='shape_command', required=True)
+    m = measurements.add_parser('measure', help='Measure first-hit distances; does not validate or modify the model')
+    m.add_argument('source', help='JSON plan or MPD/LDR assembly')
+    m.add_argument('--reference', required=True, help='Versioned registration and sensor specification (JSON)')
+    m.add_argument('--outdir', required=True, help='New directory for arrays, previews and provenance')
+    m.add_argument('--backend', choices=('embree', 'rtree'), default='embree')
+    m = measurements.add_parser('probe', help='Read one pixel and its physical placement from a measurement bundle')
+    m.add_argument('bundle')
+    m.add_argument('--view', required=True)
+    m.add_argument('--row', type=int, required=True, help='Zero-based row')
+    m.add_argument('--col', type=int, required=True, help='Zero-based column')
     c = commands.add_parser("flex", help="Synthesize flexible MPD assets with lsynth-nova")
     flex = c.add_subparsers(dest="flex_command", required=True)
     flex.add_parser("types", help="List synthesis types, products and constraint parts")
@@ -473,6 +485,13 @@ def mechanism_catalog_command(args, parts=None):
 
 
 def run(args):
+    if args.command == 'shape':
+        from .shape.workflow import measure, probe
+        if args.shape_command == 'probe':
+            return probe(args.bundle, args.view, args.row, args.col), 0
+        from .shape.adapter import library_parts
+        parts = library_parts(library_path(args.library), [] if args.no_shadow else args.shadow)
+        return measure(args.source, args.reference, parts, backend=args.backend, outdir=args.outdir), 0
     if args.command == "flex" and args.flex_command == "types":
         from .flex import definitions
         return definitions(), 0
