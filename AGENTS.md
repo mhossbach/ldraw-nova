@@ -67,6 +67,7 @@ Use these only when the brief needs them:
 | Hoses, cables, chains and treads | [Flex authoring](docs/agent/guides/flex.md) |
 | Large models in modules | [Compose modules](docs/agent/guides/compose-modules.md) |
 | Parts by role or appearance | [Part information](docs/agent/guides/part-information.md) |
+| Quantitative form checks against a registered surface | [Reference geometry: measure and probe](docs/agent/guides/reference-shape.md) |
 | Learning from real sets | [Find references](docs/agent/guides/find-references.md), [xray](docs/agent/guides/xray.md) |
 | Every plan field and command | [Plans](docs/agent/reference/plans.md), [commands](docs/agent/reference/commands.md), [CLI contracts](docs/agent/reference/cli.md), [SNOT interfaces](docs/agent/reference/snot-interfaces.md) |
 

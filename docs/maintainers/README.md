@@ -29,6 +29,8 @@ The card examples are built by `tests/test_cards.py`, and `tests/test_knowledge_
 
 Model generation is validated by its own review artifacts and the benchmark, not by rerunning the software test suite.
 
+For the optional registered-surface measurement subsystem, see [backend boundaries, numerical contracts and tests](reference-shape.md).
+
 ### Technic data
 
 The Technic tables are generated from the installed library, its LDCad shadow data and the official sets in `data/models-annotated`. After a library or shadow update, or a change to the port rules in `ldraw_tools/technic_ports.py`, regenerate them in this order:
