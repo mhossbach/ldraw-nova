@@ -5,6 +5,7 @@ Build LEGO models as LDraw MPD files from JSON plans with `./ldraw-agent`. You c
 ## Build a model
 
 1. **Brief and timing.** Start recording stage timings before planning (see [delivery requirements](docs/agent/cards/review.md#deliver)). Write down the subject, scale, silhouette, required features and palette. Run `./ldraw-agent doctor` once; if it reports missing tools, run `./setup.sh`.
+   **If the brief supplies an OBJ, STL or PLY of the subject**, use it as a construction reference, not as a source of LDraw parts. Follow the [reference geometry guide](docs/agent/guides/reference-shape.md): fix the target dimensions and reference frame, measure a first connected draft with `shape measure`, inspect a discrepancy with `shape probe`, and remeasure the revision in the same views. This supplements, not replaces, build and visual review.
 2. **Find a construction** for each role the brief needs, and read the best result:
 
    ```sh
@@ -67,7 +68,6 @@ Use these only when the brief needs them:
 | Hoses, cables, chains and treads | [Flex authoring](docs/agent/guides/flex.md) |
 | Large models in modules | [Compose modules](docs/agent/guides/compose-modules.md) |
 | Parts by role or appearance | [Part information](docs/agent/guides/part-information.md) |
-| Quantitative form checks against a registered surface | [Reference geometry: measure and probe](docs/agent/guides/reference-shape.md) |
 | Learning from real sets | [Find references](docs/agent/guides/find-references.md), [xray](docs/agent/guides/xray.md) |
 | Every plan field and command | [Plans](docs/agent/reference/plans.md), [commands](docs/agent/reference/commands.md), [CLI contracts](docs/agent/reference/cli.md), [SNOT interfaces](docs/agent/reference/snot-interfaces.md) |
 

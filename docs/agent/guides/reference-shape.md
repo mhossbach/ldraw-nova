@@ -17,6 +17,14 @@ On Windows use `.\.venv\Scripts\python -m ldraw_tools.cli` instead of `./ldraw-a
 
 Expected probe: reference **13.75**, actual **15.25**, delta **+1.5 LDU**; physical instance `2`, plan path `shifted/skin`. Positive means the first actual surface lies farther from this ray's origin. It does **not** universally mean “too far inside”.
 
+## When the brief gives only a mesh and a finished dimension
+
+You do not need a pre-written spec. Identify the up axis and the endpoints the dimension refers to (e.g. overall length including projections, not body diameter). Inspect **the supplied mesh**, not LDraw library `.dat` files. For arbitrary source units and a known target length, use one uniform scale: `scale = target_mm / (0.4 * source_span)` in LDU per source unit. `source_span` is the difference of the extreme vertex projections along the chosen length axis. If either endpoint or the up direction is unclear, resolve it before measuring. Do not assume every OBJ is expressed in mm.
+
+Orient the reference with up along −Y. Choose and record a datum, e.g. the base at `Y=0` and the centre of the overall footprint at `X=Z=0`. Check the transformed extents numerically before building; scale the reference, **never the bricks**. Put the spec in the task workspace. Start with side and top views and an oblique view that separates overhangs or openings. Place their planes outside the whole target with margin. Freeze the spec across iterations. If the silhouette already lies on the image border, enlarge the window and remeasure **both** variants.
+
+On an early draft, probe a shared-hit region and inspect one-sided regions separately. Change an identified placement or explain why the discretization is preferable. Compare the same region and its neighbours after rebuilding; a smaller extremum alone need not mean a better shape. Carry one concrete before/after observation into the normal review. Confirm finished dimensions and the resolved parts palette separately: shape is colour-blind and does not certify either a nominal size or buildability.
+
 ## Specify the common frame and views
 
 Pass one local OBJ, STL or PLY mesh through a JSON reference specification. Relative mesh paths resolve beside the spec, not beside the model. Open surfaces are fine. No normals, materials, or watertight solid required. Supply triangulated surfaces; not scenes needing a node transform hierarchy. Example:
