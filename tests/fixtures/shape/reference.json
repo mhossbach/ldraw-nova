@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "mesh": "reference.obj",
+  "source_to_ldu": [[0,2,0,1],[0,0,2,0],[2,0,0,1],[0,0,0,1]],
+  "views": [{"name":"top", "kind":"orthographic", "corner":[0,-10,0], "u":[1,0,0], "v":[0,0,1], "direction":[0,1,0], "pitch":1, "width":22, "height":10}]
+}

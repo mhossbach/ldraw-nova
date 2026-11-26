@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registered reference and orthographic sensors (shape v1)",
+  "type": "object", "additionalProperties": false,
+  "required": ["version", "mesh", "source_to_ldu", "views"],
+  "properties": {
+    "version": {"const": 1},
+    "mesh": {"type": "string", "minLength": 1},
+    "source_to_ldu": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
+    "views": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/view"}}
+  },
+  "$defs": {
+    "vector": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "view": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "kind", "corner", "u", "v", "direction", "pitch", "width", "height"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 120},
+        "kind": {"const": "orthographic"},
+        "corner": {"$ref": "#/$defs/vector"}, "u": {"$ref": "#/$defs/vector"},
+        "v": {"$ref": "#/$defs/vector"}, "direction": {"$ref": "#/$defs/vector"},
+        "pitch": {"type": "number", "exclusiveMinimum": 0},
+        "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}
