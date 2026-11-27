@@ -1,6 +1,6 @@
 ---
 name: commands
-description: 'Every ./ldraw-agent command with its options, generated from the argument parser: core commands (flex, review, examples, knowledge, technic, vehicle, doctor, search, dimensions, part, colours, finalize, build, validate, render) and specialist commands (discover, spaceship, manual, mechanism, catalog, design, part-board, index, spec, sections, study, extract, matrix, profiles, inspect, bom, compare-bom, snap, connectors, cad-check, glb). Use when looking up a command''s exact flags or global options such as --library and --shadow.'
+description: 'Every ./ldraw-agent command with its options, generated from the argument parser: core commands (flex, review, examples, knowledge, technic, vehicle, doctor, search, dimensions, part, colours, finalize, build, validate, render) and specialist commands (shape, discover, spaceship, manual, mechanism, catalog, design, part-board, index, spec, sections, study, extract, matrix, profiles, inspect, bom, compare-bom, snap, connectors, cad-check, glb). Use when looking up a command''s exact flags or global options such as --library and --shadow.'
 ---
 
 # Command reference
@@ -83,6 +83,8 @@ Hidden from `--help`; their guides say when to use them.
 
 | Command | Purpose | Key arguments and options |
 |---|---|---|
+| `shape measure SOURCE` | Measure a plan or MPD/LDR against a registered mesh | `--reference SPEC --outdir DIR` |
+| `shape probe DIR` | Resolve one saved sample to a placement or two ambiguity witnesses | `--view NAME --row R --col C` |
 | `discover index` | Build a local typed index from the Jev fields and source headers | `--refresh` |
 | `discover search KIND QUERY` | Rank eligible references, inspect contents, diversify the shortlist | `KIND {parts,models,submodels}`, `--engine {jev,fts}` (jev), `--limit` (10), `--pool` (60), `--candidates` (500; 0 = all), `--all-families`, `--construction {system,all,technic-structure,mechanism}`, `--min-parts` (2), `--max-parts`, `--max-technic-share` (0.5), `--parent-cap` (2), `--yes`, `--no`, `--report` |
 | `discover show ID` | Resolve a stable identity; dependencies and BOM | — |

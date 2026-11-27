@@ -62,6 +62,10 @@ These are internal artifacts, not the delivery list; the internal `model.mpd` na
 - Plans with section `structure` contracts run Technic checks automatically, even with `--contacts none`. Existing MPDs and old plans need `technic check --contract`; run `vehicle check` when applicable.
 - A section review covers only its dependency closure and requires a whole-model review before delivery.
 
+## Registered surface measurements
+
+`shape measure` writes a replaceable internal measurement bundle, not a build verdict. `shape probe` returns a sample's depths and world points and distinguishes a miss, a resolved placement and an ambiguous hit with two candidate placements. See the [bundle and exit-code contract](references/docs-agent-reference-cli.md#measure-a-registered-surface).
+
 ## Individual checks and exports
 
 A normal `review` already runs these; use them for diagnosis or automation.
