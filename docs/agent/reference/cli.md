@@ -82,6 +82,8 @@ Use a dedicated directory for these replaceable working files. Rerunning writes 
 | `view-NNN.npz` | `(height,width)` arrays, load with `allow_pickle=False`: float64 LDU `reference`, `actual`, `delta` (actual minus reference, NaN where undefined); boolean `valid_reference`, `valid_actual`, `both`, `reference_only`, `actual_only`; int32 `instance`, `instance_first`, `instance_alt` |
 | `view-NNN.png` | Labelled depth, difference, support and owner quicklook; not a numerical data source |
 
+Bounds and triangle totals describe the input to acceleration. `reference.discarded_degenerate` counts zero-area reference faces removed at import. Separately, `reference.discarded_float32` and `model.discarded_float32_local` count additional faces lost at Embree precision (model: once per local mesh); affected instance records include their own `discarded_float32`. Other faces and placement IDs remain measurable. If an entire scene has no usable placed faces, measurement fails rather than reporting agreement on empty rays.
+
 `shape probe DIR --view NAME --row R --col C` uses the saved sensor, arrays and placements only. Coordinates are zero-based. Exit 0 returns distances, reconstructed points, and ownership; an undefined measurement is JSON `null`. Exit 2 indicates an invalid request or unreadable bundle. Use bundles from the same command version, not as an interchange format.
 
 - `miss` (`instance=-1`): no actual hit or placement.

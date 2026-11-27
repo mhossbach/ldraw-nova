@@ -61,19 +61,29 @@ class LocalEmbree:
     def __init__(self, scene):
         from embreex.mesh_construction import TriangleMesh
         from embreex.rtcore_scene import EmbreeScene
-        self.scene, self.accel, self.normals = scene, [], []
+        self.scene, self.accel, self.discarded_float32 = scene, [], []
         for tri in scene.meshes:
-            bvh = EmbreeScene(robust=True)
             vertices = _float32(tri)
             rounded = vertices.astype(np.float64)
-            if not np.cross(rounded[:, 1]-rounded[:, 0], rounded[:, 2]-rounded[:, 0]).any(axis=1).all():
-                raise ValueError('A triangle collapses at Embree precision; rebase coordinates')
+            valid = np.cross(rounded[:, 1]-rounded[:, 0], rounded[:, 2]-rounded[:, 0]).any(axis=1)
+            dropped = int((~valid).sum())
+            self.discarded_float32.append(dropped)
+            if dropped == len(tri):
+                self.accel.append(None)
+                continue
+            if dropped:
+                # Embree primID indexes the compacted mesh. Refine on precisely
+                # the same subset of original float64 planes, in the same order.
+                tri, vertices = tri[valid], vertices[valid]
+            bvh = EmbreeScene(robust=True)
             geometry = TriangleMesh(bvh, vertices)
             bvh.run(np.zeros((1, 3), 'f4'), np.array([[1, 0, 0]], 'f4'))  # commit lazy BVH
-            self.accel.append((bvh, geometry))
-            self.normals.append(np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]))
+            self.accel.append((bvh, geometry, tri[:, 0], np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])))
         self.inverse = [np.linalg.inv(inst.matrix) for inst in scene.instances]
-        self.tree = _tree(_boxes(scene.meshes, scene.instances), np.arange(len(scene.instances)))
+        active = [i for i, inst in enumerate(scene.instances) if self.accel[inst.mesh] is not None]
+        if not active:
+            raise ValueError(f'No measurable placed faces at float32 precision ({sum(self.discarded_float32)} local faces discarded)')
+        self.tree = _tree(_boxes(scene.meshes, scene.instances), np.asarray(active))
 
     def cast(self, rays):
         first = np.full(len(rays.origins), np.inf)
@@ -84,14 +94,15 @@ class LocalEmbree:
             inst, inv = self.scene.instances[owner], self.inverse[owner]
             orig = (rays.origins[ix]-inst.position) @ inv.T
             dirs = rays.directions[ix] @ inv.T  # do not renormalize: t remains world distance
-            hit = self.accel[inst.mesh][0].run(_float32(orig), _float32(dirs), output=1)
+            bvh, _, points, face_normals = self.accel[inst.mesh]
+            hit = bvh.run(_float32(orig), _float32(dirs), output=1)
             ok = hit['geomID'] >= 0
             face, ix = hit['primID'][ok], ix[ok]
-            normals = self.normals[inst.mesh][face]
+            normals = face_normals[face]
             den = np.einsum('ij,ij->i', normals, dirs[ok])
             # A float32 facet choice parallel to the original ray has no plane hit.
             usable = den != 0
-            numerator = np.einsum('ij,ij->i', self.scene.meshes[inst.mesh][face, 0]-orig[ok], normals)
+            numerator = np.einsum('ij,ij->i', points[face]-orig[ok], normals)
             t, ix = numerator[usable] / den[usable], ix[usable]
             if not np.isfinite(t).all():
                 raise ValueError('Nonfinite refined hit')

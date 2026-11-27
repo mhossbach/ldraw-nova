@@ -49,8 +49,19 @@ def test_shared_boundary_of_different_parts_is_ambiguous():
 def test_float32_collapse_is_not_a_miss():
     pytest.importorskip('embreex')
     scene = Scene.single(square()+[1e12, 0, 0])
-    with pytest.raises(ValueError, match='collapses'):
+    with pytest.raises(ValueError, match='2 local faces discarded'):
         prepare(scene)
+
+
+def test_float32_slivers_do_not_change_surviving_plane_or_owner():
+    pytest.importorskip('embreex')
+    thin = np.array([[[-1, 25, 3000], [1, 25, 3000], [-1, 25, 3000.0001]]])
+    mixed = np.concatenate([thin, square()+[0, 10, 3000]])
+    scene = Scene([thin, mixed], [Instance(k, np.eye(3), np.zeros(3)) for k in (0, 1)])
+    backend = prepare(scene)
+    assert backend.discarded_float32 == [1, 1]
+    hits = backend.cast(Rays([[.5, 0, 3000]], [0, 1, 0]))
+    assert hits.owner.item() == 1 and hits.depth.item() == pytest.approx(10.)
 
 
 def test_sampling_and_differences():

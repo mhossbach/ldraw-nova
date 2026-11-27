@@ -64,6 +64,23 @@ def test_shape_bundle_and_probe(tmp_path, fixture_library):
     assert view['warnings'] == []
 
 
+def test_report_counts_reference_sliver_after_registration(tmp_path, fixture_library):
+    pytest.importorskip('trimesh')
+    pytest.importorskip('embreex')
+    spec = json.loads((FIX/'reference.json').read_text())
+    spec['mesh'] = 'translated.obj'
+    (tmp_path/spec['mesh']).write_text('v 0 0 0\nv 10 0 0\nv 0 0 0.0001\nv 0 0 5\nf 1 2 3\nf 1 2 4\n')
+    transform = np.eye(4)
+    transform[2, 3] = 3000
+    spec['source_to_ldu'] = transform.tolist()
+    path = tmp_path/'spec.json'
+    path.write_text(json.dumps(spec))
+    report, _ = run(measure_args(tmp_path/'out', spec=path))
+    reference = json.loads(Path(report['manifest']).read_text())['reference']
+    assert reference['discarded_degenerate'] == 0
+    assert reference['discarded_float32'] == report['reference_discarded_float32'] == 1
+
+
 def test_ambiguous_depth_survives_probe(tmp_path, fixture_library):
     pytest.importorskip('trimesh')
     pytest.importorskip('embreex')

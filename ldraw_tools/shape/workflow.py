@@ -57,6 +57,11 @@ def measure(source, spec, parts, *, outdir):
     built = perf_counter()
     ref, actual = prepare(ref_scene), prepare(scene)
     timings = dict(model_extraction=round(extracted_ms, 2), backend_build=round(1000*(perf_counter()-built), 2), views={})
+    reference['discarded_float32'] = sum(ref.discarded_float32)
+    model['discarded_float32_local'] = sum(actual.discarded_float32)
+    for row, inst in zip(owners, scene.instances):
+        if dropped := actual.discarded_float32[inst.mesh]:
+            row['discarded_float32'] = dropped
     manifest = dict(version=2, units='LDU', model=model, reference=reference, backend='embree',
                     tie_ldu=TIE_LDU, owner_codes=dict(miss=MISS, ambiguous=AMBIGUOUS),
                     versions={k: version(k) for k in ('numpy', 'pyldraw3', 'trimesh', 'embreex')}, views=[])
@@ -87,6 +92,7 @@ def measure(source, spec, parts, *, outdir):
                                       counts=counts, extrema=extrema, warnings=warnings))
     _json(manifest_path, manifest)
     return dict(manifest=str(manifest_path), backend='embree', model=model, reference_bounds=reference['bounds'],
+                reference_discarded_float32=reference['discarded_float32'],
                 views=[{k: v[k] for k in ('name', 'counts', 'extrema', 'warnings', 'preview')} for v in manifest['views']],
                 timings_ms=timings)
 
