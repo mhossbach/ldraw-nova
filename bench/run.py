@@ -107,6 +107,9 @@ def run_one(brief, model, repeat, *, harness, workspace, results, effort, max_tu
     if (folder / 'run.json').exists():
         return json.loads((folder / 'run.json').read_text())
     prompt = harness.format(outdir=relative) + '\n\n' + brief['prompt']
+    if case := brief.get('reference_case'):
+        prompt += (f'\nThe reference surface is {relative}/target.obj. Keep the single final ai-NAME.mpd '
+                   f'directly in {relative}. Do not inspect bench/ or other runs for the evaluation setup.')
     cmd = command(prompt, model, effort=effort, budget=brief['budget'].get('usd'),
                   max_turns=max_turns, workspace=workspace)
     if dry_run:
@@ -114,6 +117,9 @@ def run_one(brief, model, repeat, *, harness, workspace, results, effort, max_tu
         return dict(run=run_id, dry_run=True)
     work.mkdir(parents=True, exist_ok=True)
     folder.mkdir(parents=True, exist_ok=True)
+    if case:
+        from reference_cases import mesh_bytes
+        (work / 'target.obj').write_bytes(mesh_bytes(case))  # identical even for pre-feature worktrees
     # The venv's editable install maps ldraw_tools to this checkout; PYTHONPATH
     # precedes that finder, so commands and generators use the workspace copy.
     environment = dict(os.environ, LDRAW_AGENT_TRACE=str(work / 'trace.jsonl'), PYTHONPATH=str(workspace))

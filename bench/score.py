@@ -223,15 +223,28 @@ def trace_metrics(path):
 def score_run(folder, brief):
     folder = Path(folder)
     root, model, plans = delivered_files(folder)
+    case = brief.get('reference_case')
+    if case:
+        # Score exactly the final named delivery, never a newer draft in a review directory.
+        deliveries = list(root.glob('ai-*.mpd'))
+        model = deliveries[0] if len(deliveries) == 1 else None
     metrics, geometry = model_metrics(model) if model else (dict(present=False, checks_passed=False), None)
     review = root / 'review' / 'review.json'
     reviewed = json.loads(review.read_text()) if review.exists() else None
     transcript = transcript_metrics(folder / 'transcript.jsonl')
     trace = trace_metrics(root / 'trace.jsonl')
     checks = brief_checks(brief, metrics, geometry)
+    shape = {}
+    if case:
+        if not model or not metrics['checks_passed']:
+            shape['shape'] = dict(status='missing_or_invalid_delivery')
+        else:
+            from ldraw_tools.common import get_parts
+            from shape_score import score_reference
+            shape['shape'] = score_reference(model, case, get_parts())
     rubric = folder / 'rubric.json'
     run = json.loads((folder / 'run.json').read_text()) if (folder / 'run.json').exists() else {}
-    return dict(run=run.get('run', folder.name), brief=brief['id'], model_name=run.get('model'),
+    return dict(**shape, run=run.get('run', folder.name), brief=brief['id'], model_name=run.get('model'),
                 repeat=run.get('repeat'), model={k: v for k, v in metrics.items() if k != 'bounds'},
                 delivered=dict(model=str(model.relative_to(root)) if model else None,
                                review=bool(reviewed), review_passed=bool(reviewed and reviewed.get('checks_passed')),
@@ -290,12 +303,13 @@ def sheets(folders, out, seed=7):
     out = Path(out)
     key = {}
     for number, run in enumerate(runs, 1):
-        _, model, _ = delivered_files(run)
-        if model is None:
+        root, _, _ = delivered_files(run)
+        selected = json.loads((run/'score.json').read_text())['delivered']['model']
+        if selected is None:
             continue
         anonymous = f'model-{number:02d}'
         key[anonymous] = str(run)
-        subprocess.run([str(REPO / 'ldraw-agent'), 'render', str(model), '--outdir', str(out / anonymous),
+        subprocess.run([str(REPO / 'ldraw-agent'), 'render', str(root/selected), '--outdir', str(out / anonymous),
                         '--views', 'home', 'front', 'right', 'top'], check=False, capture_output=True)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'key.json').write_text(json.dumps(key, indent=2) + '\n')

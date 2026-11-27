@@ -41,14 +41,25 @@ The two repeats of a brief define its noise band. A change that does not move it
 
 ### External reference round
 
-`--brief reference-ramp` supplies a small synthetic OBJ inline so even the baseline worktree receives identical geometry. From the candidate checkout run the baseline arm first (`--ref` the revision before shape), then the candidate with the same tiers, budgets and repeats. Use an installation with `--extra test --extra shape` for both. For example:
+**Proposed protocol; agree on cases, endpoints, noise rule and budget before launching agents.** Use `--round 4 --family reference-mesh --dry-run` to inspect the prompts without starting workers. The runner stages only `target.obj` in each task directory, from the same benchmark checkout for both arms. Reference identity and the required world datum are independent of agent output.
 
-```sh
-.venv/bin/python bench/run.py --suite ramp-baseline --ref 4070dfea --brief reference-ramp --model haiku --model opus --repeats 2 --jobs 1
-.venv/bin/python bench/run.py --suite ramp-candidate --ref HEAD --brief reference-ramp --model haiku --model opus --repeats 2 --jobs 1
-```
+| Brief | What it distinguishes |
+|---|---|
+| `reference-ramp` | Analytic calibration: a box can have exactly the right AABB yet miss the incline. Use for a free scorer check; not the primary quality experiment. |
+| `reference-palm-rest` | A tapered footprint and an asymmetric convex crown. |
+| `reference-cable-cradle` | Two changing shoulders with a longitudinal recess. An accurate outline need not imply an accurate channel depth. |
 
-Compare finished extents, connectivity, blind feature scores (incline and landing), elapsed time and cost. Use traces to diagnose tool discovery; invoking `shape` is not itself a quality metric. Also run the ordinary round-1 control to check the effect on non-mesh briefs.
+The two primary OBJs have over 800 triangles each, Z up and arbitrary source units. Only the required physical length (128 mm), axes and datum are given, not the slope or cross sections. They are deterministic synthetic surfaces, not private examples. Both arms receive identical bytes. A fixture test checks their bounds, sampling windows and station hits.
+
+**Independent evaluation.** From a frozen scorer checkout (`--extra test --extra shape`), `score.py` measures the single final `ai-*.mpd` at the task root, not an agent-selected bundle, view, spec or plan. `bench/shape_score.py` fixes the registration, the two off-axis manual sensors (elevation and quarter, 256×224, 2 LDU/pixel) and the station coordinates *before* either arm. No alignment search, per-model framing or use of presets. Do not supply evaluation coordinates to the agents or let them consult benchmark code, earlier transcripts or scores. This is a workflow hold-out, not a secret in the public repository. Pin toolkit/scorer, library, extras and tier versions; retain the model, OBJ and spec hashes in `score.json:shape`.
+
+- For each view separately record **silhouette IoU** = shared hits / union of hits (higher is better). On shared hits only, record median and linear-interpolated 90th percentile of `abs(actual − reference)` in LDU (lower is better). Tied ownership does not invalidate depth. No shared hits → undefined depth statistics, not zero error. IoU and depth must be read together.
+- Three fixed 3×3 vertical-ray patches measure median top height above the base, including studs. For the ramp they sample X=20/100/170 LDU at Z=0; the curved cases test the crown or channel and a shoulder. A station passes if every ray hits and the median height differs by at most one plate (8 LDU). Report each target/observed pair, not just a pass count.
+- Record missing/invalid delivery, incomplete run, no overlap or model outside the evaluation window explicitly. Do not refit, impute a good depth score or discard these attempts when reporting completion and failure rates. A scorer/environment error requires repair and rescoring *both* arms with the same version. The regular connectivity, build, blind rubric, cost and timing metrics still apply.
+
+**Proposed experiment.** Freeze the baseline (`4070dfea`) and candidate SHAs. For each of the two primary briefs run **5 fresh repetitions per tier** (Haiku, Opus) per arm: 40 paid runs total, at most $240 at the stated caps. The calibration is not a third primary endpoint. Keep the ordinary round-1 control (four non-mesh briefs, two tiers, two repeats per arm) and budget it separately. Keep model/effort, resources and caps matched; alternate frozen arms within each brief/tier block, baseline first, one job at a time. Use a fresh suite/workspace per repetition so prior outputs are not visible. Score visuals blind before opening the key.
+
+The unit of analysis is a delivered model, **not** a pixel or ray. For each run take the equal-view mean IoU and equal-view mean p90; report individual view/station results, every repeat, median and range within each brief/tier. Compare matched brief/tier strata rather than pooling tiers. Proposed decision for discussion: require an improvement beyond the within-arm repeat spread (larger arm IQR) in at least one primary endpoint with no worsening beyond that spread in the other, on both hard briefs; report inconsistent tier effects as inconclusive. Reject a gain bought by more incomplete/invalid models or regressions on the blind/control criteria. Five repeats characterize noise, not a general proof of significance. Freeze the decision rule before spending; neither invocation count nor AABB agreement is evidence of better shape.
 
 ## What is measured
 
