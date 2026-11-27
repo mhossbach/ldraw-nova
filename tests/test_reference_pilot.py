@@ -62,6 +62,7 @@ def test_execution_gate_and_container_contract_without_workers(tmp_path, monkeyp
     monkeypatch.setenv('ANTHROPIC_API_KEY', 'dummy-token')
     monkeypatch.setattr(pilot, 'git', lambda *args: 'frozen' if args[0] == 'rev-parse' else '')
     monkeypatch.setattr(pilot, 'stage_worker', lambda *args: None)
+    monkeypatch.setattr(pilot, 'verify_probe', lambda *_: True)
     net = json.dumps([dict(Internal=True, Containers={'gateway': {'Name': 'model-gateway'}})])
     monkeypatch.setattr(pilot.subprocess, 'check_output', lambda cmd, **kw: net if 'network' in cmd else '')
     def fake(cmd, **kw):

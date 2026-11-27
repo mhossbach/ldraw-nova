@@ -14,6 +14,7 @@ import tempfile
 import time
 import uuid
 
+from pilot_capture import Recorder, install
 from reference_cases import mesh_bytes
 from run import BRIEFS, REPO, command, git
 
@@ -68,7 +69,8 @@ def stage_worker(root, job):
 
 
 def worker_args(job):
-    return command(job['prompt'], MODEL, effort=EFFORT, budget=job['usd'], max_turns=None, workspace='/arm')
+    return command(job['prompt'], MODEL, effort=EFFORT, budget=job['usd'], max_turns=None, workspace='/arm') + [
+        '--settings', '/arm/.observe/settings.json']
 
 
 def integrity(delivered):
@@ -76,7 +78,15 @@ def integrity(delivered):
     return all(not p.is_symlink() and (p.is_dir() or p.is_file()) for p in delivered.rglob('*'))
 
 
-def execute(job, results, image, *, preflight=False):
+def verify_probe(capture):
+    events = {json.loads(p.read_bytes()).get('tool_use_id') for p in capture.events.glob('*/payload.json')}
+    return (events >= {f'toolu_fixture{i}' for i in range(4)}
+            and all((capture.objects/hashlib.sha256(data).hexdigest()).is_file() for data in (b'preflight-A\n',b'preflight-B\n'))
+            and any(p.stat().st_size == 180000 for p in capture.shell.glob('*/stdout.bin'))
+            and any(p.read_bytes() == b'sentinel\n' for p in capture.shell.glob('*/stderr.bin')))
+
+
+def execute(job, results, image, *, preflight=False, offline=False):
     if os.name != 'posix' or os.getuid() == 0:
         raise ValueError('Use a non-root Linux operator on a dedicated worker host')
     if not re.fullmatch(r'sha256:[0-9a-f]{64}', image or ''):
@@ -84,10 +94,15 @@ def execute(job, results, image, *, preflight=False):
     if not preflight and not os.environ.get('ANTHROPIC_API_KEY'):
         raise ValueError('Set a fresh USD 6 gateway token for THIS slot')
     network = 'nova-pilot-internal'
-    net, = json.loads(subprocess.check_output(['docker', 'network', 'inspect', network], text=True))
-    peers = [v['Name'] for v in net.get('Containers', {}).values()]
-    if not net['Internal'] or peers != ['model-gateway']:
-        raise ValueError('Require a dedicated internal network containing only the model-gateway container')
+    if offline:
+        if not preflight:
+            raise ValueError('Offline mode is only for no-agent preflight')
+        network = 'none'
+    else:
+        net, = json.loads(subprocess.check_output(['docker', 'network', 'inspect', network], text=True))
+        peers = [v['Name'] for v in net.get('Containers', {}).values()]
+        if not net['Internal'] or peers != ['model-gateway']:
+            raise ValueError('Require a dedicated internal network containing only the model-gateway container')
     commit = git('rev-parse', 'HEAD').strip()
     if git('status','--porcelain').strip():
         raise ValueError('Freeze a clean operator/scorer checkout first')
@@ -100,42 +115,52 @@ def execute(job, results, image, *, preflight=False):
     if not lock.exists():
         with lock.open('x') as f: json.dump(config, f, indent=2)
     name = f"slot-{job['slot']:02d}"
-    folder = results/(('preflight-' if preflight else '')+name)
+    folder = results/(('offline-' if offline else 'preflight-' if preflight else '')+name)
     if not preflight:
         probes = [json.loads(p.read_text()) for p in results.glob('preflight-*/run.json')]
         for arm in ARMS:
-            if not any(p['arm'] == arm and p['status'] == 0 and p['runtime'] == image for p in probes):
+            if not any(p['arm'] == arm and p['status'] == 0 and p['runtime'] == image and
+                       p.get('capture_verified') and p.get('network') == network for p in probes):
                 raise ValueError('Both frozen arms must pass the no-agent preflight first')
-    folder.mkdir()  # never rerun a paid attempt under the same ID
+    folder.mkdir(mode=0o700)  # never rerun a paid attempt under the same ID
     delivered = folder/'delivered'; delivered.mkdir(); (delivered/'target.obj').touch()
     cid = 'nova-pilot-'+uuid.uuid4().hex
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve(); root.chmod(0o755); stage_worker(root,job)
-        # Mount only the one fresh delivery, not its parent, operator HOME or the Docker socket.
+        install(root)
+        capture = Recorder(folder, delivered)
+        # Only the current task and ephemeral recording mailbox are writable host mounts.
         args = ['docker','run','--name',cid,'--pull=never','--init','--read-only','--cap-drop=ALL',
                 '--security-opt=no-new-privileges','--pids-limit=512','--network',network,'--cpus=4','--memory=8g',
                 '--user',f'{os.getuid()}:{os.getgid()}','--tmpfs','/tmp:rw,mode=1777','--tmpfs','/arm/.cache:rw,mode=1777',
                 '-v',f'{root}:/arm:ro','-v',f'{delivered.resolve()}:/arm/{TASK}:rw',
-                '-v',f'{root}/target.obj:/arm/{TASK}/target.obj:ro','-w','/arm',
+                '-v',f'{root}/target.obj:/arm/{TASK}/target.obj:ro','-v',f'{capture.box.resolve()}:/capture:rw','-w','/arm',
+                '-e','CLAUDE_CODE_SHELL=/arm/.observe/bash',
                 '-e','HOME=/tmp/worker','-e','PYTHONPATH=/arm','-e','LDRAW_DIR=/runtime/data/ldraw',
                 '-e','LDRAW_XRAY_CACHE=/arm/.cache/xray','-e',f'LDRAW_AGENT_TRACE=/arm/{TASK}/trace.jsonl',
                 '-e','ANTHROPIC_BASE_URL=http://model-gateway:8080',*([] if preflight else ['-e','ANTHROPIC_API_KEY']),
                 '-e','CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1','--entrypoint','sh',image,'-ec']
         if preflight:
-            # Exact same mounts/quotas and CLI, no prompt, credential or model request.
+            # Fixed responses from loopback only; never mount the replay in paid workers.
+            shutil.copyfile(Path(__file__).with_name('pilot_replay.py'), root/'.observe/replay.py')
             args += [
                 'mkdir -p "$HOME"; test ! -e /arm/.git; test ! -e /arm/bench; test ! -e /runtime/bench; '
                 'test ! -e /runtime/ldraw_tools; test -z "$ANTHROPIC_API_KEY"; '
                 f'echo "{job["target_sha256"]}  {TASK}/target.obj" | sha256sum -c -; '
+                'test ! -e /var/run/docker.sock; test ! -w /arm; test ! -w /runtime; test ! -w /arm/output/task/target.obj; '
+                'test "$(cat /sys/fs/cgroup/memory.max)" = 8589934592; '
+                'test "$(cat /sys/fs/cgroup/cpu.max)" = "400000 100000"; '
+                'timeout -s KILL 1 sleep 30 || test "$?" = 137; '
+                '/runtime/.venv/bin/python /arm/.observe/replay.py; '
                 'claude --version; xvfb-run -a ./ldraw-agent doctor; xvfb-run -a bin/ldraw-xray doctor; '
                 './ldraw-agent part 3001 >/dev/null; '
                 'printf "0 FILE test.ldr\\n0 probe\\n1 1 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\\n0 NOFILE\\n" >/tmp/test.mpd; '
                 'xvfb-run -a ./ldraw-agent render /tmp/test.mpd --outdir /tmp/images --views home; test -s /tmp/images/home.png; '
                 + ('./ldraw-agent shape --help >/dev/null' if job['arm']=='with' else '! ./ldraw-agent shape --help >/dev/null 2>&1')]
         else:
-            args += ['mkdir -p "$HOME"; exec xvfb-run -a "$@"', 'worker', *worker_args(job)]
+            args += [f'mkdir -p "$HOME"; exec timeout -s KILL {60*job["minutes"]} xvfb-run -a "$@"', 'worker', *worker_args(job)]
         start = time.monotonic()
-        with (folder/'transcript.jsonl').open('wb') as out, (folder/'stderr.txt').open('wb') as err:
+        with capture, (folder/'transcript.jsonl').open('wb') as out, (folder/'stderr.txt').open('wb') as err:
             try:
                 status=subprocess.run(args, stdout=out, stderr=err,timeout=60*job['minutes']).returncode
             except subprocess.TimeoutExpired:
@@ -148,8 +173,11 @@ def execute(job, results, image, *, preflight=False):
         safe=integrity(delivered)
         if safe: (delivered/'target.obj').write_bytes(mesh_bytes(job['case']))
         record = dict(**job, run=name, status=status, seconds=round(time.monotonic()-start, 2),
-                      artifact_safe=safe, runtime=image, scorer=commit)
-        if not preflight:
+                      artifact_safe=safe, runtime=image, scorer=commit, network=network,
+                      capture_problems=capture.problems)
+        if preflight:
+            record['capture_verified'] = not capture.problems and verify_probe(capture)
+        else:
             from score import transcript_metrics
             actual = transcript_metrics(folder/'transcript.jsonl')
             record['observed_models'] = actual.get('models', [])
@@ -158,7 +186,7 @@ def execute(job, results, image, *, preflight=False):
         if not safe: raise ValueError('Quarantine unsafe delivery; do not score it')
         if not preflight and (record['observed_models'] != [MODEL] or (record['billed_usd'] or 0) > job['usd']):
             raise ValueError('Model unavailable, changed, or budget exceeded: retain attempt and stop for audit')
-        if preflight and status != 0: raise ValueError(f'Preflight failed: inspect {folder}')
+        if preflight and (status != 0 or not record['capture_verified']): raise ValueError(f'Preflight failed: inspect {folder}')
 
 
 def main(argv=None):
@@ -167,15 +195,16 @@ def main(argv=None):
     mode.add_argument('--execute', action='store_true')
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--preflight', action='store_true', help='Probe a provisioned container without a model request')
+    mode.add_argument('--offline-preflight', action='store_true', help='Network-none rehearsal; never authorizes spending')
     p.add_argument('--slot', type=int, choices=range(1, 9))
     p.add_argument('--results', type=Path)
     p.add_argument('--runtime')
     a = p.parse_args(argv)
     jobs = [j for j in schedule() if a.slot is None or j['slot'] == a.slot]
-    if a.execute or a.preflight:
+    if a.execute or a.preflight or a.offline_preflight:
         if a.slot is None or a.results is None:
             p.error('Explicit --slot, --results and --runtime required')
-        execute(jobs[0], a.results.resolve(), a.runtime, preflight=a.preflight)
+        execute(jobs[0], a.results.resolve(), a.runtime, preflight=a.preflight or a.offline_preflight, offline=a.offline_preflight)
         return
     print(json.dumps(dict(mode='dry-run', workers_started=0, total_usd_cap=sum(j['usd'] for j in jobs),
                           jobs=[dict(**j, argv=worker_args(j)) for j in jobs]), indent=2))
