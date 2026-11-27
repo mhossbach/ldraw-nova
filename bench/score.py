@@ -176,7 +176,7 @@ def plan_metrics(plans):
 
 def transcript_metrics(path):
     """Turns, tokens, images and tool calls from a claude -p stream-json log."""
-    requests, tools, images, result = [], Counter(), 0, {}
+    requests, tools, images, result, models = [], Counter(), 0, {}, set()
     if not path.exists():
         return dict(available=False)
     for line in path.read_text(errors='replace').splitlines():
@@ -186,6 +186,8 @@ def transcript_metrics(path):
             continue
         if event.get('type') == 'assistant':
             message = event.get('message') or {}
+            if message.get('model'):
+                models.add(message['model'])
             usage = message.get('usage') or {}
             if usage and (not requests or requests[-1]['id'] != message.get('id')):
                 requests.append(dict(id=message.get('id'), prompt=usage.get('input_tokens', 0)
@@ -201,7 +203,7 @@ def transcript_metrics(path):
             result = event
     prompts = [r['prompt'] for r in requests]
     final = (result.get('result') or '').strip().splitlines()
-    return dict(available=True, requests=len(requests), turns=result.get('num_turns'),
+    return dict(available=True, models=sorted(models), requests=len(requests), turns=result.get('num_turns'),
                 prompt_tokens=sum(prompts), max_context=max(prompts, default=0),
                 output_tokens=sum(r['output'] for r in requests), tool_calls=dict(tools),
                 images_opened=images, usd=result.get('total_cost_usd'),
@@ -222,6 +224,9 @@ def trace_metrics(path):
 
 def score_run(folder, brief):
     folder = Path(folder)
+    run = json.loads((folder / 'run.json').read_text()) if (folder / 'run.json').exists() else {}
+    if run.get('artifact_safe') is False:
+        raise ValueError('Unsafe pilot delivery: quarantine before scoring')
     root, model, plans = delivered_files(folder)
     case = brief.get('reference_case')
     if case:
@@ -243,8 +248,8 @@ def score_run(folder, brief):
             from shape_score import score_reference
             shape['shape'] = score_reference(model, case, get_parts())
     rubric = folder / 'rubric.json'
-    run = json.loads((folder / 'run.json').read_text()) if (folder / 'run.json').exists() else {}
     return dict(**shape, run=run.get('run', folder.name), brief=brief['id'], model_name=run.get('model'),
+                arm=run.get('arm'), process_status=run.get('status'),
                 repeat=run.get('repeat'), model={k: v for k, v in metrics.items() if k != 'bounds'},
                 delivered=dict(model=str(model.relative_to(root)) if model else None,
                                review=bool(reviewed), review_passed=bool(reviewed and reviewed.get('checks_passed')),
@@ -296,21 +301,24 @@ def table(folders):
     return '\n'.join(lines)
 
 
-def sheets(folders, out, seed=7):
+def sheets(folders, out, seed=None):
     """Four views per delivered model from every suite, shuffled under anonymous IDs."""
     runs = sorted(p.parent for folder in folders for p in Path(folder).glob('*/score.json'))
     random.Random(seed).shuffle(runs)
     out = Path(out)
     key = {}
     for number, run in enumerate(runs, 1):
+        score = json.loads((run/'score.json').read_text())
+        if score.get('arm') and not score['model']['checks_passed']:
+            continue  # keep the failed attempt in the table, not the rateable set
         root, _, _ = delivered_files(run)
-        selected = json.loads((run/'score.json').read_text())['delivered']['model']
+        selected = score['delivered']['model']
         if selected is None:
             continue
         anonymous = f'model-{number:02d}'
         key[anonymous] = str(run)
         subprocess.run([str(REPO / 'ldraw-agent'), 'render', str(root/selected), '--outdir', str(out / anonymous),
-                        '--views', 'home', 'front', 'right', 'top'], check=False, capture_output=True)
+                        '--views', 'home', 'front', 'right', 'top'], check=True, capture_output=True)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'key.json').write_text(json.dumps(key, indent=2) + '\n')
     template = {k: dict(identity=None, features=None, construction=None, finish=None, character=None, notes='')

@@ -176,6 +176,8 @@ def main(argv=None):
               (not args.brief and b['round'] <= args.round and (not args.family or b['family'] in args.family))]
     if args.brief and len(briefs) != len(set(args.brief)):
         p.error('Unknown brief ID; see bench/briefs.json')
+    if not args.dry_run and any(b.get('reference_case') for b in briefs):
+        p.error('Reference workers require an isolated hold-out; use bench/reference_pilot.py (see reference-pilot.md)')
     results = REPO / 'output/bench' / args.suite
     root = Path(args.workspace or Path(tempfile.gettempdir()) / 'ldraw-nova-bench') / args.suite
     workspace = root / 'repo'
