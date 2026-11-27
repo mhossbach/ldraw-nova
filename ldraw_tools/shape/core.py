@@ -20,9 +20,12 @@ def mesh(value):
     if tri.ndim != 3 or tri.shape[1:] != (3, 3) or not len(tri):
         raise ValueError('Expected nonempty triangle array (N, 3, 3)')
     normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    if not np.isfinite(normals).all() or (np.linalg.norm(normals, axis=1) <= 1e-12).any():
-        raise ValueError('Degenerate triangle in measurement geometry')
-    return tri
+    if not np.isfinite(normals).all():
+        raise ValueError('Nonfinite triangle normal')
+    valid = normals.any(axis=1)
+    if not valid.any():
+        raise ValueError('Degenerate geometry: no measurable faces')
+    return tri if valid.all() else tri[valid]
 
 
 @dataclass

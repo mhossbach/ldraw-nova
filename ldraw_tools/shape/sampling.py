@@ -11,12 +11,16 @@ class Orthographic:
         self.corner = finite(corner, 'corner')
         basis = finite([u, v, direction], 'sensor axes')
         if (self.corner.shape != (3,) or basis.shape != (3, 3) or
-                not np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=1e-10)):
+                not np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=3e-6)):
             raise ValueError('Expected corner and three orthonormal sensor axes')
+        # Polar factor preserves the handedness of rounded sensor frames.
+        if not np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=1e-14):
+            left, _, right = np.linalg.svd(basis)
+            basis = left @ right
         self.u, self.v, self.direction = basis
         if type(width) is not int or type(height) is not int or min(width, height) < 1 or width*height > MAX_PIXELS:
             raise ValueError(f'Expected positive integer sensor dimensions, at most {MAX_PIXELS} pixels')
-        if type(pitch) not in (int, float) or not np.isfinite(pitch) or pitch <= 0:
+        if isinstance(pitch, bool) or not isinstance(pitch, (int, float, np.floating)) or not np.isfinite(pitch) or pitch <= 0:
             raise ValueError('Pixel pitch must be positive and finite in LDU')
         self.pitch, self.shape = pitch, (height, width)
 

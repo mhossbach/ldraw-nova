@@ -16,9 +16,11 @@ def registration(matrix):
     tx = finite(matrix, 'source_to_ldu')
     if tx.shape != (4, 4) or not np.array_equal(tx[3], [0, 0, 0, 1]):
         raise ValueError('source_to_ldu must be affine with final row [0,0,0,1]')
-    scales = np.linalg.svd(tx[:3, :3], compute_uv=False)
-    if scales[-1] <= 0 or not np.allclose(scales, scales[0], atol=0, rtol=1e-9):
+    u, scales, vt = np.linalg.svd(tx[:3, :3])
+    if scales[-1] <= 0 or not np.allclose(scales, scales.mean(), atol=0, rtol=2e-6):
         raise ValueError('Registration must use a uniform nonzero scale and orthogonal axes')
+    tx = tx.copy()
+    tx[:3, :3] = scales.mean() * (u @ vt)
     return tx
 
 
@@ -49,19 +51,20 @@ def load_reference(path):
     try:
         import trimesh
     except ImportError as exc:
-        raise ValueError('Reference import needs trimesh; install the shape or shape-oracle extra') from exc
+        raise ValueError('Reference import needs trimesh; install the shape extra') from exc
     if file.stat().st_size > 256*1024*1024:
         raise ValueError('Reference mesh exceeds 256 MiB; simplify or crop the source first')
     raw = file.read_bytes()
     try:
-        model = trimesh.load(io.BytesIO(raw), file_type=fmt, process=False, skip_materials=True)
+        model = trimesh.load_mesh(io.BytesIO(raw), file_type=fmt, process=False, skip_materials=True)
     except (ValueError, IndexError, TypeError, KeyError, OSError) as exc:
         raise ValueError(f'Invalid {fmt} mesh {file.name}: {exc}') from exc
     if not isinstance(model, trimesh.Trimesh) or not len(model.faces):
-        raise ValueError('Expected a single nonempty mesh, not a scene or point cloud')
+        raise ValueError('Expected a reference with triangle faces')
     if len(model.faces) > 4_000_000 or model.faces.min() < 0 or model.faces.max() >= len(model.vertices):
         raise ValueError('Invalid face indices or reference exceeds four million triangles')
     scene = Scene.single(model.triangles @ tx[:3, :3].T + tx[:3, 3])
     info = dict(spec=spec, spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
-                mesh_sha256=hashlib.sha256(raw).hexdigest(), triangles=len(model.faces))
+                mesh_sha256=hashlib.sha256(raw).hexdigest(), source_to_ldu=tx.tolist(),
+                triangles=len(scene.meshes[0]), discarded_degenerate=len(model.faces)-len(scene.meshes[0]))
     return scene, views, info

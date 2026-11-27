@@ -5,11 +5,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
+from ldraw import Parts
 
 from ldraw_tools.cli import parser, run
 from ldraw_tools.shape.workflow import probe
 
 FIX = Path(__file__).parent / 'fixtures/shape'
+
+
+@pytest.fixture
+def fixture_library(monkeypatch):
+    # Isolate workflow tests from machine-specific cache/symlink privileges.
+    monkeypatch.setattr('ldraw_tools.cli.get_parts', lambda *a, **kw: Parts(FIX/'library/parts.lst'))
 
 
 def measure_args(out, backend='embree', spec=None, model=None):
@@ -19,7 +26,7 @@ def measure_args(out, backend='embree', spec=None, model=None):
 
 
 @pytest.mark.parametrize('backend', ['embree', 'rtree'])
-def test_shape_bundle_and_probe(tmp_path, backend):
+def test_shape_bundle_and_probe(tmp_path, backend, fixture_library):
     pytest.importorskip('trimesh')
     pytest.importorskip('embreex' if backend == 'embree' else 'rtree')
     out = tmp_path/'result'
@@ -59,7 +66,7 @@ def test_shape_bundle_and_probe(tmp_path, backend):
         probe(out, 'top', 4, 15)
 
 
-def test_ambiguous_depth_survives_probe(tmp_path):
+def test_ambiguous_depth_survives_probe(tmp_path, fixture_library):
     pytest.importorskip('trimesh')
     pytest.importorskip('embreex')
     source = tmp_path/'twins.ldr'
@@ -72,7 +79,7 @@ def test_ambiguous_depth_survives_probe(tmp_path):
     assert pixel['ownership'] == 'ambiguous' and pixel['instance'] == -2 and pixel['placement'] is None
 
 
-def test_optional_backend_absent_is_actionable(tmp_path, monkeypatch):
+def test_optional_backend_absent_is_actionable(tmp_path, monkeypatch, fixture_library):
     # Simulate a base install even when CI exercises every extra.
     monkeypatch.setitem(sys.modules, 'trimesh', None)
     with pytest.raises(ValueError, match='install the shape'):

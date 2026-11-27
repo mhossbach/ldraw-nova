@@ -3,11 +3,12 @@ import hashlib
 from pathlib import Path
 
 import numpy as np
-from ldraw import Parts, Piece
+from ldraw import Piece
+from ldraw.part import parse_ldraw_line
 from ldraw.lines import Triangle, Quadrilateral
 
 from ..builder import build_plan, load_plan
-from ..common import get_parts, jsonable, normalized, shadow_paths
+from ..common import jsonable, normalized
 from ..connectivity import placement_path
 from ..document import parse_source, physical_context
 from .core import Instance, Scene
@@ -16,27 +17,30 @@ MAX_INSTANCES = 100_000
 MAX_CACHED_FACES = 4_000_000
 
 
-def library_parts(root, shadows):
-    # An indexed library is already usable read-only, including on Windows without symlink rights.
-    index = root / 'parts.lst'
-    if not index.is_file():
-        try:
-            return get_parts(root, shadows=shadows)
-        except OSError as exc:
-            if getattr(exc, 'winerror', None) == 1314:
-                raise ValueError('Windows denied library-cache symlinks. Use an indexed library '
-                                 '(parts.lst alongside parts/ and p/) or enable symlinks.') from exc
-            raise
-    parts = Parts(index)
-    for source in shadow_paths(shadows):
-        parts.add_connection_shadow(source)
-    return parts
+def geometry_lines(lines):
+    """Select TEXMAP primary geometry, retaining line numbers for MPD provenance.
 
-
-def _check_records(lines, label):
+    A wrapped record inside START/NEXT is geometry; the same prefix in an
+    embedded !DATA block is image data. Never emit both primary and fallback.
+    """
+    mode = None
     for line in lines:
-        if line.split(maxsplit=2)[:2] in (['0', '!TEXMAP'], ['0', '!DATA'], ['0', '!:']):
-            raise ValueError(f'{label}: conditional/texture geometry is not supported by shape')
+        fields = line.split(None, 2)
+        if fields[:2] == ['0', '!TEXMAP']:
+            mode = fields[2].split()[0] if len(fields) == 3 else None
+            yield '0'
+            continue
+        if fields[:2] in (['0', 'FILE'], ['0', 'NOFILE'], ['0', '!DATA']):
+            mode = None
+        if mode == 'FALLBACK':
+            yield '0'
+            continue
+        if mode in ('START', 'NEXT'):
+            if fields[:2] == ['0', '!:'] and len(fields) == 3:
+                line = fields[2]
+            if mode == 'NEXT' and line.lstrip()[:1] in ('1', '2', '3', '4', '5'):
+                mode = None
+        yield line.rstrip('\r\n')
 
 
 class Facets:
@@ -51,22 +55,21 @@ class Facets:
         if key in stack or len(stack) >= 128:
             raise ValueError(f'Cycle or excessive depth in part geometry: {stack} -> {key}')
         part = self.parts.part(code=key)
-        _check_records(part.lines, ref)
         chunks = []
-        for obj in part.objects:
+        for obj in map(parse_ldraw_line, geometry_lines(part.lines)):
             if isinstance(obj, (Triangle, Quadrilateral)):
                 pts = np.array([jsonable(p) for p in obj.points], dtype=float)
                 chunk = pts[None] if len(pts) == 3 else pts[[[0, 1, 2], [0, 2, 3]]]
             elif isinstance(obj, Piece):
                 child = self.local(obj.part, (*stack, key))
-                if self.faces + len(child) > MAX_CACHED_FACES:
-                    raise ValueError('Part facet expansion budget exceeded')
-                chunk = child @ np.asarray(obj.matrix.rows).T + jsonable(obj.position)
+                chunk = child
             else:
                 continue  # lines, conditional line control points, headers
             self.faces += len(chunk)
             if self.faces > MAX_CACHED_FACES:
                 raise ValueError('Part facet expansion budget exceeded')
+            if isinstance(obj, Piece):
+                chunk = chunk @ np.asarray(obj.matrix.rows).T + jsonable(obj.position)
             chunks.append(chunk)
         self.cache[key] = np.concatenate(chunks) if chunks else np.empty((0, 3, 3))
         return self.cache[key]
@@ -121,9 +124,11 @@ def model_scene(source, parts):
         source_map = context['identity'].map(model, parts, instance_limit=MAX_INSTANCES)
         raw = text.encode('utf-8')
     elif path.suffix.lower() in ('.ldr', '.mpd'):
-        model = parse_source(path, raw=raw)
+        geometry = raw
+        if b'!TEXMAP' in raw:
+            geometry = '\n'.join(geometry_lines(raw.decode('utf-8-sig').splitlines())).encode()
+        model = parse_source(path, raw=geometry)
     else:
         raise ValueError('Expected an MPD/LDR assembly or JSON construction plan')
-    _check_records(raw.decode('utf-8-sig').splitlines(), path.name)
     scene, records = extract(model, parts, source_map)
     return scene, records, dict(source=path.name, source_sha256=source_hash, model_sha256=hashlib.sha256(raw).hexdigest())

@@ -485,13 +485,9 @@ def mechanism_catalog_command(args, parts=None):
 
 
 def run(args):
-    if args.command == 'shape':
-        from .shape.workflow import measure, probe
-        if args.shape_command == 'probe':
-            return probe(args.bundle, args.view, args.row, args.col), 0
-        from .shape.adapter import library_parts
-        parts = library_parts(library_path(args.library), [] if args.no_shadow else args.shadow)
-        return measure(args.source, args.reference, parts, backend=args.backend, outdir=args.outdir), 0
+    if args.command == "shape" and args.shape_command == "probe":
+        from .shape.workflow import probe
+        return probe(args.bundle, args.view, args.row, args.col), 0
     if args.command == "flex" and args.flex_command == "types":
         from .flex import definitions
         return definitions(), 0
@@ -616,6 +612,9 @@ def run(args):
         return export_spaceship(args.name, args.outdir, force=args.force), 0
     library = library_path(args.library)
     parts = get_parts(library, refresh=args.command == "index", shadows=[] if args.no_shadow else args.shadow)
+    if args.command == "shape":
+        from .shape.workflow import measure
+        return measure(args.source, args.reference, parts, backend=args.backend, outdir=args.outdir), 0
     if args.command == "flex":
         from .flex_workflow import build
         source = Path(args.file)

@@ -1,0 +1,70 @@
+"""Regressions for ordinary exported geometry (no external models or materials)."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from ldraw import Parts
+
+from ldraw_tools.shape.adapter import model_scene
+from ldraw_tools.shape.reference import load_reference, registration
+from ldraw_tools.shape.sampling import Orthographic
+
+FIX = Path(__file__).parent / "fixtures/shape"
+
+
+def load(tmp_path, filename, content):
+    (tmp_path / filename).write_bytes(content)
+    spec = json.loads((FIX / "reference.json").read_text())
+    spec.update(mesh=filename, source_to_ldu=np.eye(4).tolist())
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec))
+    return load_reference(path)
+
+
+def test_texture_geometry_without_double_counting_fallback(tmp_path):
+    path = tmp_path / "texture.mpd"
+    path.write_text("0 FILE main.ldr\n0 Assembly\n"
+                    "1 4 0 0 0 1 0 0 0 1 0 0 0 1 sticker.dat\n0 NOFILE\n"
+                    "0 FILE sticker.dat\n0 Sticker\n0 !LDRAW_ORG Unofficial_Part\n"
+                    "0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 texture.png\n"
+                    "0 !: 3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP FALLBACK\n"
+                    "3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP END\n"
+                    "0 !TEXMAP NEXT PLANAR 0 0 0 1 0 0 0 1 0 texture.png\n"
+                    "0 !: 3 16 0 0 2 1 0 2 0 1 2\n0 NOFILE\n")
+    scene, rows, _ = model_scene(path, Parts(FIX / "library/parts.lst"))
+    assert len(rows) == 1 and rows[0]["line_number"] == 3
+    np.testing.assert_array_equal(scene.meshes[0][:, 0, 2], [0, 2])
+
+
+@pytest.mark.parametrize("fmt", ["obj", "stl"])
+def test_multiple_surfaces(tmp_path, fmt):
+    pytest.importorskip("trimesh")
+    if fmt == "obj":
+        text = ("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 2\nv 1 0 2\nv 0 1 2\n"
+                "usemtl red\nf 1 2 3\nusemtl blue\nf 4 5 6\n")
+    else:
+        text = "".join(f"solid s{z}\nfacet normal 0 0 1\nouter loop\nvertex 0 0 {z}\n"
+                       f"vertex 1 0 {z}\nvertex 0 1 {z}\nendloop\nendfacet\nendsolid s{z}\n" for z in (0, 2))
+    scene, _, _ = load(tmp_path, "two." + fmt, text.encode())
+    assert sorted(scene.meshes[0][:, 0, 2]) == [0, 2]
+
+
+def test_one_collapsed_stl_facet(tmp_path):
+    trimesh = pytest.importorskip("trimesh")
+    surface = trimesh.Trimesh(vertices=np.eye(3), faces=[[0, 1, 2], [0, 0, 0]], process=False)
+    scene, _, info = load(tmp_path, "mixed.stl", surface.export(file_type="stl"))
+    assert len(scene.meshes[0]) == 1 and info["discarded_degenerate"] == 1
+
+
+@pytest.mark.parametrize("digits", [6, 8])
+def test_rounded_axes(digits):
+    c = round(2**-.5, digits)
+    axes = [[c, 0, -c], [0, 1, 0], [c, 0, c]]
+    tx = np.eye(4)
+    tx[:3, :3] = axes
+    corrected = registration(tx)[:3, :3]
+    np.testing.assert_allclose(corrected.T @ corrected, np.eye(3) * np.linalg.norm(corrected[0])**2, atol=1e-14)
+    view = Orthographic(corner=[0]*3, u=axes[0], v=axes[1], direction=axes[2], width=2, height=2, pitch=1)
+    basis = np.array([view.u, view.v, view.direction])
+    np.testing.assert_allclose(basis @ basis.T, np.eye(3), atol=1e-14)
