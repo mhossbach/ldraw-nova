@@ -3,19 +3,14 @@ from itertools import product
 
 import numpy as np
 
-from .core import AMBIGUOUS, MISS, TIE_LDU, Hits
+from .core import MISS, TIE_LDU, Hits
 
 
-def prepare(scene, backend):
+def prepare(scene):
     try:
-        if backend == 'embree':
-            return LocalEmbree(scene)
-        if backend == 'rtree':
-            return TriangleOracle(scene)
+        return LocalEmbree(scene)
     except (ImportError, OSError) as exc:
-        extra = 'shape' if backend == 'embree' else 'shape-oracle'
-        raise ValueError(f'Cannot initialize {backend}; install the {extra} extra: {exc}') from exc
-    raise ValueError(f'Unknown shape backend: {backend}')
+        raise ValueError(f'Cannot initialize Embree; install the shape extra: {exc}') from exc
 
 
 def _boxes(meshes, instances):
@@ -72,7 +67,7 @@ class LocalEmbree:
             vertices = _float32(tri)
             rounded = vertices.astype(np.float64)
             if not np.cross(rounded[:, 1]-rounded[:, 0], rounded[:, 2]-rounded[:, 0]).any(axis=1).all():
-                raise ValueError('A triangle collapses at Embree precision; rebase coordinates or use rtree')
+                raise ValueError('A triangle collapses at Embree precision; rebase coordinates')
             geometry = TriangleMesh(bvh, vertices)
             bvh.run(np.zeros((1, 3), 'f4'), np.array([[1, 0, 0]], 'f4'))  # commit lazy BVH
             self.accel.append((bvh, geometry))
@@ -84,6 +79,7 @@ class LocalEmbree:
         first = np.full(len(rays.origins), np.inf)
         second = first.copy()
         ids = np.full(first.size, MISS, dtype=np.int32)
+        alternate = ids.copy()
         for owner, ix in _candidates(self.tree, rays, np.arange(first.size)):
             inst, inv = self.scene.instances[owner], self.inverse[owner]
             orig = (rays.origins[ix]-inst.position) @ inv.T
@@ -93,52 +89,23 @@ class LocalEmbree:
             face, ix = hit['primID'][ok], ix[ok]
             normals = self.normals[inst.mesh][face]
             den = np.einsum('ij,ij->i', normals, dirs[ok])
-            if (den == 0).any():
-                raise ValueError('Cannot refine parallel Embree hit')
-            t = np.einsum('ij,ij->i', self.scene.meshes[inst.mesh][face, 0]-orig[ok], normals)/den
+            # A float32 facet choice parallel to the original ray has no plane hit.
+            usable = den != 0
+            numerator = np.einsum('ij,ij->i', self.scene.meshes[inst.mesh][face, 0]-orig[ok], normals)
+            t, ix = numerator[usable] / den[usable], ix[usable]
             if not np.isfinite(t).all():
                 raise ValueError('Nonfinite refined hit')
             t, ix = t[t >= 0], ix[t >= 0]
             old = first[ix]
-            second[ix] = np.minimum(second[ix], np.maximum(old, t))
-            ids[ix[t < old]] = owner
-            first[ix] = np.minimum(old, t)
-        valid = np.isfinite(first)
-        ids[valid & (second <= first+TIE_LDU)] = AMBIGUOUS
-        first[~valid] = np.nan
-        return Hits(first, ids)
-
-
-class TriangleOracle:
-    """Independent float64 all-hit implementation; slow on oblique dense views."""
-    def __init__(self, scene):
-        from trimesh.triangles import bounds_tree, normals
-        if sum(len(scene.meshes[i.mesh]) for i in scene.instances) > 2_000_000:
-            raise ValueError('Oracle exceeds two million placed faces; use embree or measure a smaller assembly')
-        meshes = [scene.meshes[i.mesh] @ i.matrix.T+i.position for i in scene.instances]
-        self.tri = np.concatenate(meshes)
-        self.owner = np.repeat(np.arange(len(meshes), dtype=np.int32), [len(m) for m in meshes])
-        self.normals, valid = normals(self.tri)
-        if not valid.all():
-            raise ValueError('Oracle rejects degenerate world triangle')
-        self.tree = bounds_tree(self.tri)
-
-    def cast(self, rays):
-        from trimesh.ray.ray_triangle import ray_triangle_id
-        depth = np.full(len(rays.origins), np.inf)
-        ids = np.full(depth.size, MISS, dtype=np.int32)
-        for start in range(0, depth.size, 64):
-            o, d = rays.origins[start:start+64], rays.directions[start:start+64]
-            face, ray, pts = ray_triangle_id(self.tri, o, d, self.normals, self.tree)
-            if not len(face):
-                continue
-            t = np.einsum('ij,ij->i', pts-o[ray], d[ray])
-            ok = t >= 0
-            t, ray, face = t[ok], ray[ok]+start, face[ok]
-            np.minimum.at(depth, ray, t)
-            tied = t <= depth[ray]+TIE_LDU
-            ray, owners = ray[tied], self.owner[face[tied]]
-            ids[ray] = owners
-            ids[ray[ids[ray] != owners]] = AMBIGUOUS
-        depth[~np.isfinite(depth)] = np.nan
-        return Hits(depth, ids)
+            # Each owner contributes at most once per ray. Keep the nearest two
+            # distinct placements, not the nearest two facets of the same part.
+            nearer = t < old
+            runner_up = ~nearer & (t < second[ix])
+            second[ix[runner_up]] = t[runner_up]
+            alternate[ix[runner_up]] = owner
+            promoted = ix[nearer]
+            second[promoted], alternate[promoted] = old[nearer], ids[promoted]
+            first[promoted], ids[promoted] = t[nearer], owner
+        alternate[second > first + TIE_LDU] = MISS
+        first[ids == MISS] = np.nan
+        return Hits(first, ids, alternate)

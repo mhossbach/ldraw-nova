@@ -89,18 +89,17 @@ def parser():
     shadows.add_argument("--shadow", action="append", help="LDCad directory/zip/csl; repeatable, replaces LDRAW_SHADOW or ./data/offLibShadow")
     shadows.add_argument("--no-shadow", action="store_true", help="Disable external shadow metadata")
     commands = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
-    shape = commands.add_parser('shape', help='Measure an assembly against a registered reference surface')
-    measurements = shape.add_subparsers(dest='shape_command', required=True)
-    m = measurements.add_parser('measure', help='Measure first-hit distances; does not validate or modify the model')
-    m.add_argument('source', help='JSON plan or MPD/LDR assembly')
-    m.add_argument('--reference', required=True, help='Versioned registration and sensor specification (JSON)')
-    m.add_argument('--outdir', required=True, help='New directory for arrays, previews and provenance')
-    m.add_argument('--backend', choices=('embree', 'rtree'), default='embree')
-    m = measurements.add_parser('probe', help='Read one pixel and its physical placement from a measurement bundle')
-    m.add_argument('bundle')
-    m.add_argument('--view', required=True)
-    m.add_argument('--row', type=int, required=True, help='Zero-based row')
-    m.add_argument('--col', type=int, required=True, help='Zero-based column')
+    shape = commands.add_parser("shape", help="Measure an assembly against a registered reference surface")
+    measurements = shape.add_subparsers(dest="shape_command", required=True)
+    measure = measurements.add_parser("measure", help="Measure first-hit distances; does not validate or modify the model")
+    measure.add_argument("source", help="JSON plan or MPD/LDR assembly")
+    measure.add_argument("--reference", required=True, help="Registered reference mesh specification (JSON)")
+    measure.add_argument("--outdir", required=True, help="Dedicated directory for replaceable measurement outputs")
+    probe = measurements.add_parser("probe", help="Read one pixel and its physical placement from a measurement bundle")
+    probe.add_argument("bundle")
+    probe.add_argument("--view", required=True)
+    probe.add_argument("--row", type=int, required=True, help="Zero-based row")
+    probe.add_argument("--col", type=int, required=True, help="Zero-based column")
     c = commands.add_parser("flex", help="Synthesize flexible MPD assets with lsynth-nova")
     flex = c.add_subparsers(dest="flex_command", required=True)
     flex.add_parser("types", help="List synthesis types, products and constraint parts")
@@ -547,6 +546,8 @@ def run(args):
                       models=str(models_path()), database=str(database_path()), pdf=str(ROOT / "docs/ldraw-specs.pdf"),
                       shadow_sources=jsonable(shadow_paths([] if args.no_shadow else args.shadow)),
                       tools={t: tool_path(t) for t in ["pdftotext", "leocad", "jev-rerank", "ldraw-xray", "ldraw-annotator", "lsynth", "mpd2glb.sh", "ldraw-render-steps.sh"]})
+        from importlib.util import find_spec
+        report["shape_packages_present"] = {m: find_spec(m) is not None for m in ("trimesh", "embreex", "PIL")}
         report["synthesis"] = {"lsynth-nova": availability()}
         return report, 0 if report["library_present"] and report["tools"]["pdftotext"] else 2
     if args.command == "finalize":
@@ -614,7 +615,7 @@ def run(args):
     parts = get_parts(library, refresh=args.command == "index", shadows=[] if args.no_shadow else args.shadow)
     if args.command == "shape":
         from .shape.workflow import measure
-        return measure(args.source, args.reference, parts, backend=args.backend, outdir=args.outdir), 0
+        return measure(args.source, args.reference, parts, outdir=args.outdir), 0
     if args.command == "flex":
         from .flex_workflow import build
         source = Path(args.file)

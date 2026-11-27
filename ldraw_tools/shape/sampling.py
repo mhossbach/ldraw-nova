@@ -1,4 +1,6 @@
 """Version-one sampler. Only the sampler and the visualization know about pixels."""
+from itertools import product
+
 import numpy as np
 
 from .core import Rays, finite
@@ -23,6 +25,36 @@ class Orthographic:
         if isinstance(pitch, bool) or not isinstance(pitch, (int, float, np.floating)) or not np.isfinite(pitch) or pitch <= 0:
             raise ValueError('Pixel pitch must be positive and finite in LDU')
         self.pitch, self.shape = pitch, (height, width)
+
+    @classmethod
+    def fitted(cls, name, bounds):
+        """Frame only the registered target, so changing the model cannot move a ray."""
+        direction, down = {
+            'top': ([0, 1, 0], [0, 0, 1]), 'front': ([0, 0, -1], [0, 1, 0]),
+            'side': ([-1, 0, 0], [0, 1, 0]), 'iso': ([-1, 1, -1], [0, 1, 0]),
+        }[name]
+        d = direction / np.linalg.norm(direction)
+        u = np.cross(d, down)
+        u /= np.linalg.norm(u)
+        v = np.cross(u, d)
+        axes = np.array([u, v, d])
+        corners = np.array(list(product(*zip(bounds['min'], bounds['max'])))) @ axes.T
+        lo, hi = corners.min(0), corners.max(0)
+        # Cover a flat or edge-on target too. Two pixels of margin on each side.
+        pitch = max((hi-lo)[:2].max(), 1.) / 256
+        width, height = np.ceil((hi-lo)[:2] / pitch).astype(int) + 4
+        return cls(corner=(lo - 2*pitch) @ axes, u=u, v=v, direction=d, pitch=pitch,
+                   width=int(width), height=int(height))
+
+    def cuts_bounds(self, bounds):
+        corners = np.array(list(product(*zip(bounds['min'], bounds['max']))))
+        distances = (corners-self.corner) @ self.direction
+        return distances.min() <= 0 <= distances.max()
+
+    def spec(self, name):
+        height, width = self.shape
+        return dict(kind='orthographic', name=name, corner=self.corner.tolist(), u=self.u.tolist(),
+                    v=self.v.tolist(), direction=self.direction.tolist(), pitch=self.pitch, width=width, height=height)
 
     def rays_at(self, indices):
         y, x = np.divmod(indices, self.shape[1])

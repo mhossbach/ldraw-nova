@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Registered reference and orthographic sensors (shape v1)",
   "type": "object", "additionalProperties": false,
-  "required": ["version", "mesh", "source_to_ldu", "views"],
+  "required": ["version", "mesh", "source_to_ldu"],
   "properties": {
     "version": {"const": 1},
     "mesh": {"type": "string", "minLength": 1},
     "source_to_ldu": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
-    "views": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/view"}}
+    "views": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"oneOf": [{"enum": ["top", "front", "side", "iso"]}, {"$ref": "#/$defs/view"}]}}
   },
   "$defs": {
     "vector": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},

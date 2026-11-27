@@ -16,8 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-shape = ["embreex==4.4.0.post1", "trimesh==4.9.0"]
-shape-oracle = ["rtree==1.4.1", "trimesh==4.9.0"]
+shape = ["embreex==4.4.0.post1", "trimesh==4.9.0", "pillow==12.3.0"]
 test = ["pytest==9.1.1"]
 
 [project.scripts]

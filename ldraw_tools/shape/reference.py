@@ -39,11 +39,10 @@ def load_reference(path):
     except jsonschema.ValidationError as exc:
         raise ValueError(f'Reference spec {exc.json_path}: {exc.message}') from exc
     tx = registration(spec['source_to_ldu'])
-    views = {}
-    for view in spec['views']:
-        if view['name'] in views:
-            raise ValueError(f'Duplicate view name: {view["name"]}')
-        views[view['name']] = sampler(view)
+    requested = spec.get('views', ['top', 'front', 'side', 'iso'])
+    names = [v if isinstance(v, str) else v['name'] for v in requested]
+    if len(set(names)) != len(names):
+        raise ValueError('Duplicate view name')
     file = path.parent / spec['mesh']
     fmt = file.suffix.lower().lstrip('.')
     if fmt not in ('obj', 'ply', 'stl'):
@@ -64,7 +63,10 @@ def load_reference(path):
     if len(model.faces) > 4_000_000 or model.faces.min() < 0 or model.faces.max() >= len(model.vertices):
         raise ValueError('Invalid face indices or reference exceeds four million triangles')
     scene = Scene.single(model.triangles @ tx[:3, :3].T + tx[:3, 3])
-    info = dict(spec=spec, spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
+    bounds = scene.bounds()
+    views = {name: Orthographic.fitted(view, bounds) if isinstance(view, str) else sampler(view)
+             for name, view in zip(names, requested)}
+    info = dict(spec=spec, bounds=bounds, spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
                 mesh_sha256=hashlib.sha256(raw).hexdigest(), source_to_ldu=tx.tolist(),
                 triangles=len(scene.meshes[0]), discarded_degenerate=len(model.faces)-len(scene.meshes[0]))
     return scene, views, info

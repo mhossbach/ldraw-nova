@@ -7,7 +7,7 @@ import pytest
 from ldraw import Parts
 
 from ldraw_tools.shape.adapter import model_scene
-from ldraw_tools.shape.reference import load_reference, registration
+from ldraw_tools.shape.reference import load_reference, registration, sampler
 from ldraw_tools.shape.sampling import Orthographic
 
 FIX = Path(__file__).parent / "fixtures/shape"
@@ -55,6 +55,27 @@ def test_one_collapsed_stl_facet(tmp_path):
     surface = trimesh.Trimesh(vertices=np.eye(3), faces=[[0, 1, 2], [0, 0, 0]], process=False)
     scene, _, info = load(tmp_path, "mixed.stl", surface.export(file_type="stl"))
     assert len(scene.meshes[0]) == 1 and info["discarded_degenerate"] == 1
+
+
+def test_default_views_frame_the_registered_target_and_replay(tmp_path):
+    pytest.importorskip('trimesh')
+    spec = json.loads((FIX/'reference.json').read_text())
+    spec.pop('views')
+    spec['mesh'] = str((FIX/spec['mesh']).resolve())
+    path = tmp_path/'spec.json'
+    path.write_text(json.dumps(spec))
+    scene, views, _ = load_reference(path)
+    assert list(views) == ['top', 'front', 'side', 'iso']
+    for name, sensor in views.items():
+        offsets = scene.meshes[0].reshape(-1, 3) - sensor.corner
+        assert (offsets @ sensor.direction > 0).all()
+        for axis, size in zip((sensor.v, sensor.u), sensor.shape):
+            coords = offsets @ axis / sensor.pitch
+            assert 0 < coords.min() <= coords.max() < size
+        replay = sampler(sensor.spec(name))
+        indices = np.array([0, np.prod(sensor.shape)-1])
+        np.testing.assert_array_equal(replay.rays_at(indices).origins, sensor.rays_at(indices).origins)
+        np.testing.assert_array_equal(replay.direction, sensor.direction)
 
 
 @pytest.mark.parametrize("digits", [6, 8])

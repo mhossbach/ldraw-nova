@@ -5,7 +5,8 @@ import numpy as np
 
 MISS = -1
 AMBIGUOUS = -2
-TIE_LDU = 1e-8
+# Six-place placement matrices introduce order 1e-5 LDU drift on ordinary parts.
+TIE_LDU = 1e-4
 
 
 def finite(value, name):
@@ -54,6 +55,20 @@ class Scene:
                     np.linalg.cond(inst.matrix) > 1e10):
                 raise ValueError('Invalid or ill-conditioned placement')
 
+    def bounds(self):
+        """Tight world AABB, sharing extents for repeated orientations."""
+        lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+        oriented = {}
+        for inst in self.instances:
+            key = inst.mesh, inst.matrix.tobytes()
+            if key not in oriented:
+                points = self.meshes[inst.mesh].reshape(-1, 3) @ inst.matrix.T
+                oriented[key] = points.min(0), points.max(0)
+            a, b = oriented[key]
+            lo = np.minimum(lo, a + inst.position)
+            hi = np.maximum(hi, b + inst.position)
+        return dict(min=lo.tolist(), max=hi.tolist(), size=(hi-lo).tolist())
+
     @classmethod
     def single(cls, triangles):
         return cls([triangles], [Instance(0, np.eye(3), np.zeros(3))])
@@ -79,7 +94,12 @@ class Rays:
 @dataclass
 class Hits:
     depth: np.ndarray   # NaN = miss; finite even when ownership is ambiguous
-    owner: np.ndarray   # >=0 checked owner, -1 miss, -2 different owners tied
+    first: np.ndarray   # physical owner of the nearest resolved hit, or MISS
+    alternate: np.ndarray   # second distinct owner within TIE_LDU, otherwise MISS
+
+    @property
+    def owner(self):
+        return np.where(self.alternate != MISS, AMBIGUOUS, self.first)
 
 
 def compare(reference, actual):
@@ -87,4 +107,5 @@ def compare(reference, actual):
     ref, act = np.isfinite(reference.depth), np.isfinite(actual.depth)
     return dict(reference=reference.depth, actual=actual.depth, delta=actual.depth-reference.depth,
                 valid_reference=ref, valid_actual=act, both=ref & act, reference_only=ref & ~act,
-                actual_only=act & ~ref, instance=actual.owner)
+                actual_only=act & ~ref, instance=actual.owner,
+                instance_first=actual.first, instance_alt=actual.alternate)

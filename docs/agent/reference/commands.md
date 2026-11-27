@@ -346,9 +346,8 @@ Hidden from `--help`; their guides say when to use them.
 Measure first-hit distances; does not validate or modify the model
 
 - `SOURCE`: JSON plan or MPD/LDR assembly
-- `--reference` (required): Versioned registration and sensor specification (JSON)
-- `--outdir` (required): New directory for arrays, previews and provenance
-- `--backend {embree,rtree}` (default embree)
+- `--reference` (required): Registered reference mesh specification (JSON)
+- `--outdir` (required): Dedicated directory for replaceable measurement outputs
 
 #### `shape probe`
 

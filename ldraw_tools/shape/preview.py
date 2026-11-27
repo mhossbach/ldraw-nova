@@ -16,7 +16,8 @@ def preview(arrays, path):
     pw, ph = max(1, round(w*scale)), max(1, round(h*scale))
     ix = np.ix_(np.minimum(h-1, ((np.arange(ph)+.5)*h/ph).astype(int)),
                 np.minimum(w-1, ((np.arange(pw)+.5)*w/pw).astype(int)))
-    sheet = Image.new('RGB', (3*420, 2*270), 'white')
+    cell_w, cell_h = max(370, pw+60), ph+76
+    sheet = Image.new('RGB', (3*cell_w, 2*cell_h), 'white')
     draw = ImageDraw.Draw(sheet)
     for number, key in enumerate(('reference', 'actual', 'delta', 'support', 'instance')):
         rgb = np.full((ph, pw, 3), 235, dtype=np.uint8)
@@ -45,8 +46,17 @@ def preview(arrays, path):
             rgb[mask] = 35+(owner[mask, None]*[61, 97, 139]+[40, 90, 15])%170
             rgb[owner == AMBIGUOUS] = [255, 0, 255]
             label = 'magenta: ambiguous; colours illustrative (use integer IDs)'
-        x, y = (number % 3)*420+8, (number//3)*270+4
-        draw.text((x, y), key, fill='black')
-        sheet.paste(Image.fromarray(rgb), (x, y+18))
-        draw.text((x, y+ph+20), label, fill='black')
+        x, y = (number % 3)*cell_w+46, (number//3)*cell_h+22
+        draw.text((x, y-18), f'{key}   (row down, col right)', fill='black')
+        sheet.paste(Image.fromarray(rgb), (x, y))
+        # Label positions in the original array, not in the resized preview.
+        for extent, pixels, horizontal in ((w, pw, True), (h, ph, False)):
+            ticks = sorted({0, (extent-1)//2, extent-1}) if pixels >= 90 else [0]
+            for tick in ticks:
+                pos = min(pixels-1, int((tick+.5)*pixels/extent))
+                if horizontal:
+                    draw.text((x+pos, y+ph+2), str(tick), anchor='mt', fill='black')
+                else:
+                    draw.text((x-3, y+pos), str(tick), anchor='rm', fill='black')
+        draw.text((x-38, y+ph+23), label, fill='black')
     sheet.save(path)
