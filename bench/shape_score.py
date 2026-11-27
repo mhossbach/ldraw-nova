@@ -17,9 +17,15 @@ def evaluation_spec(case):
     # Fixed off-axis elevation and three-quarter view, aimed at (160,-45,0).
     # No AABB fit, alignment search, or dependence on the candidate model.
     views = []
-    for name, u, v, d in (
-            ('elevation', [1, 0, 0], [0, .96, -.28], [0, .28, .96]),
-            ('quarter', [.8, 0, .6], [.48, .6, -.64], [-.36, .8, .48])):
+    axes = [('elevation', [1, 0, 0], [0, .96, -.28], [0, .28, .96]),
+            ('quarter', [.8, 0, .6], [.48, .6, -.64], [-.36, .8, .48])]
+    if case != 'ramp':
+        axes += [('top', [1, 0, 0], [0, 0, -1], [0, 1, 0]),
+                 ('reverse-quarter', [-.8, 0, -.6], [-.48, .6, .64], [.36, .8, -.48]),
+                 ('narrow-end', [0, 0, -1], [0, 1, 0], [1, 0, 0]),
+                 ('wide-end', [0, 0, 1], [0, 1, 0], [-1, 0, 0]),
+                 ('base', [1, 0, 0], [0, 0, 1], [0, -1, 0])]
+    for name, u, v, d in axes:
         corner = [160, -45, 0] - 256*np.array(u) - 224*np.array(v) - 400*np.array(d)
         views.append(dict(name=name, kind='orthographic', pitch=2, width=256, height=224,
                           corner=corner.tolist(), u=u, v=v, direction=d))
@@ -28,11 +34,17 @@ def evaluation_spec(case):
     return dict(version=1, mesh='target.obj', source_to_ldu=np.asarray(tx).tolist(), views=views)
 
 
-def view_metrics(arrays):
+def view_metrics(arrays, pitch):
     both = arrays['both']
     union = np.count_nonzero(arrays['valid_actual'] | arrays['valid_reference'])
     errors = np.abs(arrays['delta'][both])
+    missing = int(np.count_nonzero(arrays['valid_reference'] & ~both))
+    excess = int(np.count_nonzero(arrays['valid_actual'] & ~both))
     return dict(shared=int(errors.size), union=int(union), iou=float(errors.size/union) if union else None,
+                missing=missing, excess=excess, missing_ldu2=missing*pitch**2, excess_ldu2=excess*pitch**2,
+                mean_abs_ldu=float(errors.mean()) if errors.size else None,
+                signed_mean_ldu=float(arrays['delta'][both].mean()) if errors.size else None,
+                p95_abs_ldu=float(np.percentile(errors, 95, method='linear')) if errors.size else None,
                 median_abs_ldu=float(np.median(errors)) if errors.size else None,
                 p90_abs_ldu=float(np.percentile(errors, 90, method='linear')) if errors.size else None)
 
@@ -70,5 +82,5 @@ def score_reference(model, case, parts):
     if warnings or bounds['min'][1] <= -512:
         return dict(**result, status='out_of_frame', warnings=warnings or ['Model behind profile station plane'])
     ref, actual = prepare(target), prepare(scene)
-    metrics = {name: view_metrics(sample(sensor, ref, actual)) for name, sensor in views.items()}
+    metrics = {name: view_metrics(sample(sensor, ref, actual), sensor.pitch) for name, sensor in views.items()}
     return dict(**result, status='measured', views=metrics, stations=profile_stations(case, ref, actual))

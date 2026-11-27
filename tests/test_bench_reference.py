@@ -27,6 +27,7 @@ def test_curved_reference_and_fixed_evaluation(case, tmp_path):
     scene, views, info = reference(case, tmp_path)
     assert info['triangles'] > 800 and info['discarded_degenerate'] == 0
     assert scene.bounds()['size'][0] == pytest.approx(320)
+    assert set(views) == {'elevation', 'quarter', 'top', 'reverse-quarter', 'wide-end', 'narrow-end', 'base'}
     for camera in views.values():
         assert list(camera.framing_warnings(scene.bounds(), 'reference')) == []
     engine = prepare(scene)
@@ -80,5 +81,15 @@ def test_score_run_uses_named_delivery_not_draft(tmp_path, monkeypatch):
 
 def test_no_common_hits_is_not_zero_depth_error():
     off = np.array([[False]])
-    m = view_metrics(dict(both=off, valid_actual=off, valid_reference=~off, delta=np.array([[np.nan]])))
+    m = view_metrics(dict(both=off, valid_actual=off, valid_reference=~off, delta=np.array([[np.nan]])), 2)
+    assert m['mean_abs_ldu'] is None and m['p95_abs_ldu'] is None and m['missing_ldu2'] == 4
     assert m['iou'] == 0 and m['p90_abs_ldu'] is None and m['median_abs_ldu'] is None
+
+
+def test_masked_metrics_at_nonunit_pitch():
+    a, r = np.array([1, 1, 1, 0, 0], bool), np.array([1, 1, 0, 1, 1], bool)
+    m = view_metrics(dict(both=a & r, valid_actual=a, valid_reference=r,
+                          delta=np.array([-1, 5, np.nan, np.nan, np.nan])), 3)
+    assert (m['shared'], m['iou'], m['mean_abs_ldu'], m['signed_mean_ldu']) == (2, .4, 3, 2)
+    assert (m['missing_ldu2'], m['excess_ldu2']) == (18, 9)
+    assert m['p90_abs_ldu'] == pytest.approx(4.6) and m['p95_abs_ldu'] == pytest.approx(4.8)
