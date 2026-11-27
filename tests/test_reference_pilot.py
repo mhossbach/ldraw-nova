@@ -61,14 +61,17 @@ def test_execution_gate_and_container_contract_without_workers(tmp_path, monkeyp
     monkeypatch.setattr(pilot.os, 'getuid', lambda: 1000)
     monkeypatch.setenv('ANTHROPIC_API_KEY', 'dummy-token')
     monkeypatch.setattr(pilot, 'git', lambda *args: 'frozen' if args[0] == 'rev-parse' else '')
-    monkeypatch.setattr(pilot, 'stage_worker', lambda *args: None)
+    monkeypatch.setattr(pilot, 'stage_worker', lambda root, job: (root/'ldraw-agent').touch())
     monkeypatch.setattr(pilot, 'verify_probe', lambda *_: True)
+    monkeypatch.setattr(pilot, 'live_release', lambda *_: 'test-only')
     net = json.dumps([dict(Internal=True, Containers={'gateway': {'Name': 'model-gateway'}})])
     monkeypatch.setattr(pilot.subprocess, 'check_output', lambda cmd, **kw: net if 'network' in cmd else '')
     def fake(cmd, **kw):
         calls.append(cmd)
         if cmd[:2] == ['docker','run'] and 'ANTHROPIC_API_KEY' in cmd:
-            kw['stdout'].write(json.dumps(dict(type='assistant', message=dict(model=pilot.MODEL))).encode())
+            for event in [dict(type='assistant', message=dict(model=pilot.MODEL)),
+                          dict(type='result', total_cost_usd=0, modelUsage={pilot.MODEL:{}})]:
+                kw['stdout'].write(json.dumps(event).encode()+b'\n')
         return SimpleNamespace(returncode=0)
     monkeypatch.setattr(pilot.subprocess, 'run', fake)
     a, b = pilot.schedule()[:2]

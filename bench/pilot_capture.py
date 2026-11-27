@@ -17,6 +17,11 @@ def install(root):
         path = dst/name
         path.write_bytes(Path(__file__).with_name(src).read_bytes().replace(b'\r\n', b'\n'))
         path.chmod(0o755)
+    # Wrap only the entrypoint, not either revision's Nova implementation. This also
+    # checkpoints consecutive CLI calls inside one compound Bash command.
+    (root/'ldraw-agent').rename(root/'.ldraw-agent-original')
+    (root/'ldraw-agent').write_bytes((dst/'bash').read_bytes())
+    (root/'ldraw-agent').chmod(0o755)
     cmd = dict(type='command', command='/runtime/.venv/bin/python /arm/.observe/hook.py', timeout=60)
     hooks = {k:[dict(matcher='.*', hooks=[cmd])] for k in ('PreToolUse','PostToolUse','PostToolUseFailure')}
     (dst/'settings.json').write_text(json.dumps(dict(hooks=hooks)))
@@ -89,7 +94,7 @@ class Recorder:
                 p.rename(self.events/key)  # opaque worker data; never extract archives or follow links
                 self.checkpoint(key)
                 (self.box/('ack-'+key)).open('xb').close()
-            elif re.fullmatch(r'bash\.\w+\.done', p.name):
+            elif re.fullmatch(r'(bash|nova)\.\w+\.done', p.name):
                 p.rename(self.shell/p.name)
 
     def listen(self):
@@ -108,7 +113,7 @@ class Recorder:
         # Called AFTER container removal, including timeout/interrupt paths.
         self.stop.set(); self.thread.join()
         self.collect()
-        for p in self.box.glob('bash.*'):
+        for p in (*self.box.glob('bash.*'), *self.box.glob('nova.*')):
             p.rename(self.shell/p.name)   # interrupted command: retain partial streams
         self.checkpoint('final')
         leftovers = [p.name for p in self.box.iterdir()]

@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -15,6 +16,7 @@ import time
 import uuid
 
 from pilot_capture import Recorder, install
+from pilot_usage import seal
 from reference_cases import mesh_bytes
 from run import BRIEFS, REPO, command, git
 
@@ -80,10 +82,28 @@ def integrity(delivered):
 
 def verify_probe(capture):
     events = {json.loads(p.read_bytes()).get('tool_use_id') for p in capture.events.glob('*/payload.json')}
-    return (events >= {f'toolu_fixture{i}' for i in range(4)}
+    requests = capture.delivered/'replay-requests.jsonl'
+    sent = [json.loads(line) for line in requests.read_text().splitlines()] if requests.exists() else []
+    return ({r['model'] for r in sent} == {MODEL} and {r['effort'] for r in sent if r['tool_count']} == {EFFORT}
+            and events >= {f'toolu_fixture{i}' for i in range(4)}
             and all((capture.objects/hashlib.sha256(data).hexdigest()).is_file() for data in (b'preflight-A\n',b'preflight-B\n'))
             and any(p.stat().st_size == 180000 for p in capture.shell.glob('*/stdout.bin'))
             and any(p.read_bytes() == b'sentinel\n' for p in capture.shell.glob('*/stderr.bin')))
+
+
+def live_release(results, job, image, gateway):
+    """Check operator sign-off and evidence identity, not a substitute for a real gateway ledger."""
+    release = json.loads((results/'live-release.json').read_bytes())
+    metadata = (results/'model-metadata.json').read_bytes()
+    audit = (results/'gateway-audit.txt').read_bytes()
+    n = release.get('slots')
+    if (n not in (4,8) or job['slot'] > n or release.get('total_usd') != 6*n or release.get('slot_usd') != 6
+        or release.get('image') != image or release.get('gateway') != gateway or not audit.strip()
+        or json.loads(metadata).get('id') != MODEL or release.get('effort') != EFFORT
+        or release.get('metadata_sha256') != hashlib.sha256(metadata).hexdigest()
+        or release.get('audit_sha256') != hashlib.sha256(audit).hexdigest()):
+        raise ValueError('Release, model metadata or gateway audit does not match this attempt')
+    return hashlib.sha256((results/'live-release.json').read_bytes()).hexdigest()
 
 
 def execute(job, results, image, *, preflight=False, offline=False):
@@ -122,8 +142,9 @@ def execute(job, results, image, *, preflight=False, offline=False):
             if not any(p['arm'] == arm and p['status'] == 0 and p['runtime'] == image and
                        p.get('capture_verified') and p.get('network') == network for p in probes):
                 raise ValueError('Both frozen arms must pass the no-agent preflight first')
+        release_sha = live_release(results, job, image, next(iter(net['Containers'])))
     folder.mkdir(mode=0o700)  # never rerun a paid attempt under the same ID
-    delivered = folder/'delivered'; delivered.mkdir(); (delivered/'target.obj').touch()
+    delivered = folder/'delivered'; delivered.mkdir(); (delivered/'target.obj').write_bytes(mesh_bytes(job['case']))
     cid = 'nova-pilot-'+uuid.uuid4().hex
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve(); root.chmod(0o755); stage_worker(root,job)
@@ -135,7 +156,9 @@ def execute(job, results, image, *, preflight=False, offline=False):
                 '--user',f'{os.getuid()}:{os.getgid()}','--tmpfs','/tmp:rw,mode=1777','--tmpfs','/arm/.cache:rw,mode=1777',
                 '-v',f'{root}:/arm:ro','-v',f'{delivered.resolve()}:/arm/{TASK}:rw',
                 '-v',f'{root}/target.obj:/arm/{TASK}/target.obj:ro','-v',f'{capture.box.resolve()}:/capture:rw','-w','/arm',
-                '-e','CLAUDE_CODE_SHELL=/arm/.observe/bash',
+                '-e','CLAUDE_CODE_SHELL=/arm/.observe/bash','-e',f'ANTHROPIC_DEFAULT_HAIKU_MODEL={MODEL}',
+                '-e',f'ANTHROPIC_SMALL_FAST_MODEL={MODEL}',
+                '-e','CLAUDE_CODE_EXTRA_BODY='+json.dumps({'output_config':{'effort':EFFORT}}),
                 '-e','HOME=/tmp/worker','-e','PYTHONPATH=/arm','-e','LDRAW_DIR=/runtime/data/ldraw',
                 '-e','LDRAW_XRAY_CACHE=/arm/.cache/xray','-e',f'LDRAW_AGENT_TRACE=/arm/{TASK}/trace.jsonl',
                 '-e','ANTHROPIC_BASE_URL=http://model-gateway:8080',*([] if preflight else ['-e','ANTHROPIC_API_KEY']),
@@ -144,13 +167,13 @@ def execute(job, results, image, *, preflight=False, offline=False):
             # Fixed responses from loopback only; never mount the replay in paid workers.
             shutil.copyfile(Path(__file__).with_name('pilot_replay.py'), root/'.observe/replay.py')
             args += [
-                'mkdir -p "$HOME"; test ! -e /arm/.git; test ! -e /arm/bench; test ! -e /runtime/bench; '
+                'set -x; mkdir -p "$HOME"; test ! -e /arm/.git; test ! -e /arm/bench; test ! -e /runtime/bench; '
                 'test ! -e /runtime/ldraw_tools; test -z "$ANTHROPIC_API_KEY"; '
                 f'echo "{job["target_sha256"]}  {TASK}/target.obj" | sha256sum -c -; '
                 'test ! -e /var/run/docker.sock; test ! -w /arm; test ! -w /runtime; test ! -w /arm/output/task/target.obj; '
                 'test "$(cat /sys/fs/cgroup/memory.max)" = 8589934592; '
                 'test "$(cat /sys/fs/cgroup/cpu.max)" = "400000 100000"; '
-                'timeout -s KILL 1 sleep 30 || test "$?" = 137; '
+                'rc=0; timeout -s KILL 1 sleep 30 || rc=$?; case "$rc" in 124|137) ;; *) exit 1;; esac; '
                 '/runtime/.venv/bin/python /arm/.observe/replay.py; '
                 'claude --version; xvfb-run -a ./ldraw-agent doctor; xvfb-run -a bin/ldraw-xray doctor; '
                 './ldraw-agent part 3001 >/dev/null; '
@@ -180,11 +203,23 @@ def execute(job, results, image, *, preflight=False, offline=False):
         else:
             from score import transcript_metrics
             actual = transcript_metrics(folder/'transcript.jsonl')
+            record['release_sha256'] = release_sha
             record['observed_models'] = actual.get('models', [])
             record['billed_usd'] = actual.get('usd')
+            record['accounted_models'] = []
+            with (folder/'transcript.jsonl').open('rb') as lines:
+                for line in lines:
+                    try:
+                        entry = json.loads(line)
+                    except (UnicodeError, ValueError):
+                        continue
+                    if entry.get('type') == 'result':
+                        record['accounted_models'] = sorted(entry.get('modelUsage', {}))
         (folder/'run.json').write_text(json.dumps(record,indent=2)+'\n')
         if not safe: raise ValueError('Quarantine unsafe delivery; do not score it')
-        if not preflight and (record['observed_models'] != [MODEL] or (record['billed_usd'] or 0) > job['usd']):
+        seal(folder)  # fail closed on unsafe entries; do not share raw captures with reviewers
+        if not preflight and (record['observed_models'] != [MODEL] or record['accounted_models'] != [MODEL]
+                              or record['billed_usd'] is None or record['billed_usd'] > job['usd']):
             raise ValueError('Model unavailable, changed, or budget exceeded: retain attempt and stop for audit')
         if preflight and (status != 0 or not record['capture_verified']): raise ValueError(f'Preflight failed: inspect {folder}')
 

@@ -1,6 +1,5 @@
 """Worker-side recorder transport. Command hook: no stdout, advice or tool decisions."""
 import json
-import os
 from pathlib import Path
 import shutil
 import sys
@@ -32,4 +31,6 @@ def send(raw, box):
 
 
 if __name__ == '__main__':
-    send(sys.stdin.buffer.read(), Path('/capture'))
+    raw = (json.dumps(dict(hook_event_name=sys.argv[1], invocation=sys.argv[2], argv=sys.argv[3:])).encode()
+           if len(sys.argv) > 1 else sys.stdin.buffer.read())
+    send(raw, Path('/capture'))
