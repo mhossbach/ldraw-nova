@@ -69,6 +69,25 @@ Stdout is a summary: stage outcomes, errors with placement paths, warnings group
 
 Exit 0 means the **selected automatic checks** passed; 1 means validation or BOM comparison failed; 2 means input/dependency/execution failure. `--no-render` can return 0 with rendering and comparison explicitly skipped. Full review still reports visual inspection as required and `physical_validity: not_proven`. Plans with section `structure` contracts run Technic checks automatically, even with `--contacts none`. Existing MPDs and old plans still need `technic check --contract`; run `vehicle check` when applicable. See [validation coverage](validation.md).
 
+## Measure a registered surface
+
+`shape measure SOURCE --reference SPEC --outdir DIR` compares a JSON plan or MPD/LDR to a registered local OBJ/STL/PLY. Use the same global library/shadow options as for `build`. The [reference geometry guide](../guides/reference-shape.md) describes installation and the v1 spec, including fitted and manual views. The command returns JSON: model and target bounds in LDU, per-view coverage, signed shared-hit extrema with example pixels, framing warnings, and the manifest path. Exit 0 means measurement completed, **not** that a tolerance or model check passed. Input and dependency errors use exit 2.
+
+Use a dedicated directory for these replaceable working files. Rerunning writes the reserved filenames again. Read only views listed in the latest successful manifest; a failed run may leave partial files. Do not run concurrent writers in one directory.
+
+| Bundle v2 artifact | Contents |
+|---|---|
+| `manifest.json` | Input and mesh hashes, effective registration, registered bounds, discarded reference face count, per-view effective sensor, coverage, warnings, extrema, tie tolerance and engine versions |
+| `instances.json` | Physical placements indexed by snapshot-local ID: part, transform, section, source line, `placement_path`; for plans also `plan_path`, `authored` and source pointers |
+| `view-NNN.npz` | `(height,width)` arrays, load with `allow_pickle=False`: float64 LDU `reference`, `actual`, `delta` (actual minus reference, NaN where undefined); boolean `valid_reference`, `valid_actual`, `both`, `reference_only`, `actual_only`; int32 `instance`, `instance_first`, `instance_alt` |
+| `view-NNN.png` | Labelled depth, difference, support and owner quicklook; not a numerical data source |
+
+`shape probe DIR --view NAME --row R --col C` uses the saved sensor, arrays and placements only. Coordinates are zero-based. Exit 0 returns distances, reconstructed points, and ownership; an undefined measurement is JSON `null`. Exit 2 indicates an invalid request or unreadable bundle. Use bundles from the same command version, not as an interchange format.
+
+- `miss` (`instance=-1`): no actual hit or placement.
+- `resolved` (`instance>=0`): one nearest instance among resolved hits within the engine's precision. Match revisions by placement path, not integer ID.
+- `ambiguous` (`instance=-2`): distinct instances hit within 0.0001 LDU of the nearest depth. `placement` is null; `candidates` gives two nearest witnesses (`instance_first`, `instance_alt`), **not** necessarily every tied placement. The actual depth and any shared-hit delta remain valid. Outside a tie `instance_first` equals `instance` and `instance_alt` is −1.
+
 ## Prepare and export construction manuals
 
 ```sh

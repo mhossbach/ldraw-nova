@@ -5,7 +5,6 @@ Build LEGO models as LDraw MPD files from JSON plans with `./ldraw-agent`. You c
 ## Build a model
 
 1. **Brief and timing.** Start recording stage timings before planning (see [delivery requirements](docs/agent/cards/review.md#deliver)). Write down the subject, scale, silhouette, required features and palette. Run `./ldraw-agent doctor` once; if it reports missing tools, run `./setup.sh`.
-   **If the brief supplies an OBJ, STL or PLY of the subject**, use it as a construction reference, not as a source of LDraw parts. Follow the [reference geometry guide](docs/agent/guides/reference-shape.md): fix the target dimensions and reference frame, measure a first connected draft with `shape measure`, inspect a discrepancy with `shape probe`, and remeasure the revision in the same views. This supplements, not replaces, build and visual review.
 2. **Find a construction** for each role the brief needs, and read the best result:
 
    ```sh
@@ -63,6 +62,7 @@ Use these only when the brief needs them:
 | Subject | Guide |
 |---|---|
 | Vehicles, spacecraft, buildings, animals | [Design models](docs/agent/guides/design-models.md) |
+| Scale model from an OBJ, STL or PLY | [Measure against reference geometry](docs/agent/guides/reference-shape.md) |
 | Aircraft | [Aircraft](docs/agent/guides/aircraft.md) |
 | Technic frames and mechanisms | [Technic card](docs/agent/cards/technic.md), then [Technic guide](docs/agent/guides/technic.md) for construction patterns |
 | Hoses, cables, chains and treads | [Flex authoring](docs/agent/guides/flex.md) |

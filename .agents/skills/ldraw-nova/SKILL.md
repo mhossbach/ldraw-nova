@@ -132,6 +132,7 @@ export LDRAW_ANNOTATOR_DB="$PWD/data/ldraw-info.db"
 | Task | Subskill |
 |---|---|
 | Decide what the model looks like; subject-specific advice (aircraft, spacecraft, vehicles, buildings, animals); the mandatory vehicle silhouette pass | [design-models](design-models/SKILL.md) |
+| Compare a scale model with a supplied OBJ, STL or PLY | [Reference geometry](references/docs-agent-guides-reference-shape.md) |
 | Find a construction lesson, a part number or a part's studs | [find-constructions-and-parts](find-constructions-and-parts/SKILL.md) |
 | Write or edit the plan, place parts, split into modules | [write-plans](write-plans/SKILL.md) |
 | Sideways surfaces (the default) | [snot-construction](snot-construction/SKILL.md) |

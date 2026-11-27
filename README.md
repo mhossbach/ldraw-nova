@@ -36,8 +36,6 @@ explains SQL, regex, FTS, Jev, category and cached-dimension searches. These too
 support the construction workflow; agents must not read library `.dat` source
 directly or recreate established techniques piece by piece.
 
-For scale models with an external surface reference, the optional [shape measurement CLI](docs/agent/guides/reference-shape.md) compares registered OBJ/STL/PLY geometry to an assembly and traces visible deviations to individual placements. It runs separately from build and review.
-
 The Docker web app setup follows below.
 
 
