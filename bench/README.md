@@ -39,6 +39,17 @@ Technic briefs add two check types: `technic` (a count from the build's Technic 
 
 The two repeats of a brief define its noise band. A change that does not move its target metric beyond that band is reverted, even if every test passes. Round 2 (`--round 2`) adds the Technic steering and pneumatic briefs.
 
+### External reference round
+
+`--brief reference-ramp` supplies a small synthetic OBJ inline so even the baseline worktree receives identical geometry. From the candidate checkout run the baseline arm first (`--ref` the revision before shape), then the candidate with the same tiers, budgets and repeats. Use an installation with `--extra test --extra shape` for both. For example:
+
+```sh
+.venv/bin/python bench/run.py --suite ramp-baseline --ref 4070dfea --brief reference-ramp --model haiku --model opus --repeats 2 --jobs 1
+.venv/bin/python bench/run.py --suite ramp-candidate --ref HEAD --brief reference-ramp --model haiku --model opus --repeats 2 --jobs 1
+```
+
+Compare finished extents, connectivity, blind feature scores (incline and landing), elapsed time and cost. Use traces to diagnose tool discovery; invoking `shape` is not itself a quality metric. Also run the ordinary round-1 control to check the effect on non-mesh briefs.
+
 ## What is measured
 
 | Group | Metrics | Source |
