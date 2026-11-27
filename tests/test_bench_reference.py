@@ -58,6 +58,19 @@ def test_profile_and_depth_distinguish_box_with_identical_extents(tmp_path, part
         assert [s['within_plate'] for s in result['stations']] == [correct, correct, True]
 
 
+def test_pilot_scores_frozen_grids_from_one_model(tmp_path, parts):
+    pytest.importorskip('trimesh')
+    pytest.importorskip('embreex')
+    path = tmp_path/'ai-object.mpd'
+    path.write_text('0 FILE main.ldr\n0 Test\n1 4 160 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 NOFILE\n')
+    score = score_reference(path, 'cable-cradle', parts)
+    assert score['status'] == 'measured' and len(score['views']) == 7
+    assert set(score['sensitivity']) == {f'{v}-{s}' for v in ('elevation','quarter','top') for s in ('fine','shift')}
+    for kind in ('views', 'sensitivity'):
+        for k, m in score[kind].items():
+            assert m['missing_ldu2'] == (1 if k.endswith('-fine') else 4)*m['missing']
+
+
 def test_score_run_uses_named_delivery_not_draft(tmp_path, monkeypatch):
     import score
     import shape_score

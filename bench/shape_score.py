@@ -9,7 +9,7 @@ from reference_cases import mesh_bytes
 from ldraw_tools.shape.adapter import model_scene
 from ldraw_tools.shape.backends import prepare
 from ldraw_tools.shape.core import Rays
-from ldraw_tools.shape.reference import load_reference
+from ldraw_tools.shape.reference import load_reference, sampler
 from ldraw_tools.shape.workflow import sample
 
 
@@ -40,7 +40,8 @@ def view_metrics(arrays, pitch):
     errors = np.abs(arrays['delta'][both])
     missing = int(np.count_nonzero(arrays['valid_reference'] & ~both))
     excess = int(np.count_nonzero(arrays['valid_actual'] & ~both))
-    return dict(shared=int(errors.size), union=int(union), iou=float(errors.size/union) if union else None,
+    return dict(status='measured' if errors.size else 'no_shared_hits',
+                shared=int(errors.size), union=int(union), iou=float(errors.size/union) if union else None,
                 missing=missing, excess=excess, missing_ldu2=missing*pitch**2, excess_ldu2=excess*pitch**2,
                 mean_abs_ldu=float(errors.mean()) if errors.size else None,
                 signed_mean_ldu=float(arrays['delta'][both].mean()) if errors.size else None,
@@ -83,4 +84,16 @@ def score_reference(model, case, parts):
         return dict(**result, status='out_of_frame', warnings=warnings or ['Model behind profile station plane'])
     ref, actual = prepare(target), prepare(scene)
     metrics = {name: view_metrics(sample(sensor, ref, actual), sensor.pitch) for name, sensor in views.items()}
-    return dict(**result, status='measured', views=metrics, stations=profile_stations(case, ref, actual))
+    checks = {}
+    if case != 'ramp':
+        for name in ('elevation', 'quarter', 'top'):
+            base = views[name].spec(name)
+            for label, change in [('fine', dict(width=512, height=448, pitch=1)),
+                                  ('shift', dict(corner=(np.array(base['corner']) + .5*(
+                                      np.array(base['u'])+base['v'])).tolist()))]:
+                sensor = sampler(dict(base, **change))
+                warnings = list(sensor.framing_warnings(bounds, 'model'))
+                checks[f'{name}-{label}'] = (dict(status='out_of_frame', warnings=warnings) if warnings else
+                                              view_metrics(sample(sensor, ref, actual), sensor.pitch))
+    return dict(**result, status='measured', views=metrics, sensitivity=checks,
+                stations=profile_stations(case, ref, actual))
