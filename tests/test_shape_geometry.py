@@ -1,5 +1,6 @@
 """Regressions for ordinary exported geometry (no external models or materials)."""
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,19 @@ def test_texture_geometry_without_double_counting_fallback(tmp_path):
     scene, rows, _ = model_scene(path, Parts(FIX / "library/parts.lst"))
     assert len(rows) == 1 and rows[0]["line_number"] == 3
     np.testing.assert_array_equal(scene.meshes[0][:, 0, 2], [0, 2])
+
+
+def test_library_texmap_and_encoded_image_are_distinct(tmp_path):
+    library = tmp_path / 'library'
+    shutil.copytree(FIX/'library', library)
+    (library/'parts/labwedge.dat').write_text(
+        '0 Textured wedge\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 texture.png\n'
+        '0 !: 1 16 0 0 0 1 0 0 0 1 0 0 0 1 prism.dat\n0 !TEXMAP FALLBACK\n'
+        '3 16 0 0 0 1 0 0 0 1 0\n0 !TEXMAP END\n0 !DATA texture.png\n0 !: aGVsbG8=\n')
+    path = tmp_path/'assembly.ldr'
+    path.write_text('0 Model\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 labwedge.dat\n')
+    scene, rows, _ = model_scene(path, Parts(library/'parts.lst'))
+    assert len(scene.meshes[0]) == 8 and len(rows) == 1
 
 
 @pytest.mark.parametrize("fmt", ["obj", "stl"])

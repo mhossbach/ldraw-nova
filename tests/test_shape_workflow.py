@@ -67,15 +67,18 @@ def test_shape_bundle_and_probe(tmp_path, fixture_library):
 def test_ambiguous_depth_survives_probe(tmp_path, fixture_library):
     pytest.importorskip('trimesh')
     pytest.importorskip('embreex')
-    source = tmp_path/'twins.ldr'
-    line = '1 4 2 2 8 0 0 1 0 1 0 -1 0 0 labwedge.dat\n'
-    source.write_text('0 Two physical owners\n'+line+line)
+    source = tmp_path/'twins.plan.json'
+    plan = json.loads((FIX/'example.plan.json').read_text())
+    _, good, shifted = plan['sections'][0]['steps'][0]
+    x, y, z = good['at']
+    shifted['at'] = [x, y, z+1]  # overlapping faces, not an invalid duplicate placement
+    source.write_text(json.dumps(plan))
     out = tmp_path/'twins'
     run(measure_args(out, model=source))
     pixel = probe(out, 'top', 4, 5)
     assert pixel['actual'] is not None and pixel['delta'] is not None
     assert pixel['ownership'] == 'ambiguous' and pixel['instance'] == -2 and pixel['placement'] is None
-    assert {tuple(p['placement_path']) for p in pixel['candidates']} == {(0,), (1,)}
+    assert {p['plan_path'] for p in pixel['candidates']} == {'good/skin', 'shifted/skin'}
 
 
 def test_sensor_plane_inside_bounds(tmp_path, fixture_library):
