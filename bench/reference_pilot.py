@@ -16,7 +16,7 @@ import time
 import uuid
 
 from pilot_capture import Recorder, install
-from pilot_usage import seal
+from pilot_usage import index, seal
 from reference_cases import mesh_bytes
 from run import BRIEFS, REPO, command, git
 
@@ -72,7 +72,7 @@ def stage_worker(root, job):
 
 def worker_args(job):
     return command(job['prompt'], MODEL, effort=EFFORT, budget=job['usd'], max_turns=None, workspace='/arm') + [
-        '--settings', '/arm/.observe/settings.json']
+        '--include-partial-messages', '--settings', '/arm/.observe/settings.json']
 
 
 def integrity(delivered):
@@ -85,8 +85,9 @@ def verify_probe(capture):
     requests = capture.delivered/'replay-requests.jsonl'
     sent = [json.loads(line) for line in requests.read_text().splitlines()] if requests.exists() else []
     return ({r['model'] for r in sent} == {MODEL} and {r['effort'] for r in sent if r['tool_count']} == {EFFORT}
-            and events >= {f'toolu_fixture{i}' for i in range(4)}
-            and all((capture.objects/hashlib.sha256(data).hexdigest()).is_file() for data in (b'preflight-A\n',b'preflight-B\n'))
+            and events >= {f'toolu_fixture{i}' for i in range(5)}
+            and all((capture.objects/hashlib.sha256(data).hexdigest()).is_file()
+                    for data in (b'preflight-A\n',b'preflight-B\n',b'preflight-C\n'))
             and any(p.stat().st_size == 180000 for p in capture.shell.glob('*/stdout.bin'))
             and any(p.read_bytes() == b'sentinel\n' for p in capture.shell.glob('*/stderr.bin')))
 
@@ -189,6 +190,7 @@ def execute(job, results, image, *, preflight=False, offline=False):
             except subprocess.TimeoutExpired:
                 status='timeout'
             finally:
+                worker_seconds = time.monotonic()-start
                 # Absence is normal if docker itself failed before creating a container.
                 subprocess.run(['docker','rm','-f',cid],check=False,stdout=subprocess.DEVNULL)
                 if subprocess.check_output(['docker','ps','-aq','--filter',f'name=^/{cid}$']).strip():
@@ -196,6 +198,7 @@ def execute(job, results, image, *, preflight=False, offline=False):
         safe=integrity(delivered)
         if safe: (delivered/'target.obj').write_bytes(mesh_bytes(job['case']))
         record = dict(**job, run=name, status=status, seconds=round(time.monotonic()-start, 2),
+                      worker_seconds=round(worker_seconds, 2),
                       artifact_safe=safe, runtime=image, scorer=commit, network=network,
                       capture_problems=capture.problems)
         if preflight:
@@ -222,6 +225,11 @@ def execute(job, results, image, *, preflight=False, offline=False):
                               or record['billed_usd'] is None or record['billed_usd'] > job['usd']):
             raise ValueError('Model unavailable, changed, or budget exceeded: retain attempt and stop for audit')
         if preflight and (status != 0 or not record['capture_verified']): raise ValueError(f'Preflight failed: inspect {folder}')
+        if not preflight:
+            gaps = index(folder)['gaps']
+            (folder/'capture-gaps.json').write_text(json.dumps(gaps, indent=2)+'\n')
+            if gaps:
+                raise ValueError('Incomplete observation; keep this attempt and pause for operator review')
 
 
 def main(argv=None):

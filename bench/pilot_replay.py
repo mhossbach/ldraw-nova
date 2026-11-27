@@ -1,6 +1,7 @@
 """No-model CLI transport check, ONLY installed in preflight containers. Fixed loopback SSE fixture."""
 import json
 import os
+import shutil
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,7 +10,8 @@ from pathlib import Path
 FILE = '/arm/output/task/observer-test'
 ACTIONS = [('Write', dict(file_path=FILE, content='preflight-A\n')),
            ('Bash', dict(command=f"printf 'preflight-B\\n' > {FILE}; head -c 180000 /dev/zero | tr '\\0' X; echo sentinel >&2")),
-           ('Read', dict(file_path=FILE)), ('Bash', dict(command='echo controlled-failure >&2; exit 9'))]
+           ('Read', dict(file_path=FILE)), ('Edit', dict(file_path=FILE,old_string='preflight-B',new_string='preflight-C')),
+           ('Bash', dict(command='echo controlled-failure >&2; exit 9'))]
 
 
 class Replay(BaseHTTPRequestHandler):
@@ -51,17 +53,19 @@ if __name__ == '__main__':
     env = dict(os.environ, ANTHROPIC_BASE_URL=f'http://127.0.0.1:{server.server_port}', ANTHROPIC_API_KEY='offline-test-only',
                NO_PROXY='127.0.0.1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1')
     cmd = ['claude','-p','Offline transport probe','--model','claude-opus-4-5-20251101','--effort','high','--max-budget-usd','6',
-                        '--max-turns','6','--output-format','stream-json','--verbose','--setting-sources','project',
+                        '--max-turns','8','--include-partial-messages','--output-format','stream-json','--verbose','--setting-sources','project',
                         '--strict-mcp-config','--disable-slash-commands','--no-session-persistence','--permission-mode','dontAsk',
                         '--tools','Bash,Read,Write,Edit','--allowedTools','Bash,Read,Write,Edit','--settings','/arm/.observe/settings.json']
-    with Path('/arm/output/task/replay.jsonl').open('wb') as out:
+    with Path('/tmp/replay.jsonl').open('wb') as out:
         subprocess.run(cmd, env=env, stdout=out, timeout=90, check=True)
+    shutil.copyfile('/tmp/replay.jsonl','/arm/output/task/replay.jsonl')
     # A deliberately enormous *fictional* usage receipt tests CLI overrun handling,
     # not the upstream gateway ledger. No real token or outbound model connection.
     server.over_cap = True
-    path = Path('/arm/output/task/replay-budget.jsonl')
+    path = Path('/tmp/replay-budget.jsonl')
     with path.open('wb') as out:
         subprocess.run(cmd, env=env, stdout=out, timeout=90)
+    shutil.copyfile(path,'/arm/output/task/replay-budget.jsonl')
     last = json.loads(path.read_bytes().splitlines()[-1])
     if last.get('subtype') != 'error_max_budget_usd' or last.get('total_cost_usd',0) <= 6:
         raise RuntimeError('CLI did not report the expected simulated over-budget result')

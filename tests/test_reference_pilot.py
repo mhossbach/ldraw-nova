@@ -47,6 +47,20 @@ def test_legacy_reference_launch_refuses_before_setup(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_live_release_does_not_substitute_for_gateway_but_binds_its_evidence(tmp_path):
+    from hashlib import sha256
+    a = b'recorded external audit'; m = json.dumps({'id':pilot.MODEL}).encode()
+    (tmp_path/'gateway-audit.txt').write_bytes(a); (tmp_path/'model-metadata.json').write_bytes(m)
+    doc = dict(slots=4,total_usd=24,slot_usd=6,image='image',gateway='gw',effort='high',
+               metadata_sha256=sha256(m).hexdigest(), audit_sha256=sha256(a).hexdigest())
+    (tmp_path/'live-release.json').write_text(json.dumps(doc))
+    assert pilot.live_release(tmp_path, {'slot':4}, 'image', 'gw')
+    for job,gw in [({'slot':5},'gw'), ({'slot':1},'different')]:
+        with pytest.raises(ValueError): pilot.live_release(tmp_path, job, 'image', gw)
+    (tmp_path/'gateway-audit.txt').write_bytes(b'replaced')
+    with pytest.raises(ValueError): pilot.live_release(tmp_path, {'slot':1}, 'image', 'gw')
+
+
 def test_table_includes_unstarted_and_unscored_slots(tmp_path):
     from pilot_table import rows
     (tmp_path/'slot-04').mkdir()

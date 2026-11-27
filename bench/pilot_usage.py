@@ -1,5 +1,6 @@
 """Operator-only evidence index; no scores, inferred motives, inference API or edits to the delivery."""
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -30,6 +31,9 @@ def lines(path):
 
 def index(slot, transcript=None):
     hashes = json.loads((slot/'evidence-sha256.json').read_bytes())
+    current = {str(p.relative_to(slot)) for p in (slot/'evidence').rglob('*') if p.is_file() or p.is_symlink()}
+    if current != {n for n in hashes if Path(n).parts[0] == 'evidence'}:
+        raise ValueError('Evidence inventory changed after sealing')
     for name, checksum in hashes.items():
         path = slot/name
         if not path.resolve().is_relative_to(slot.resolve()) or digest(path) != checksum:
@@ -94,6 +98,10 @@ def main():
             data = dict(slot=slot.name,gaps=['unsealed or interrupted run; inventory manually in quarantine'])
         else: data = index(slot)
         (args.out/(slot.name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
+    for name, fields in [('episodes', 'slot case repeat episode phase tool_ids transcript_lines checkpoints before_sha trigger output_exposed interpretation action placement after_sha remeasure comparable outcome gap rival evidence_grade coder'),
+                         ('recommendations', 'hypothesis obstacle slot_count case_count episode_refs counterevidence workaround observed_cost smallest_change future_test confidence')]:
+        with (args.out/(name+'.csv')).open('x', newline='') as f:
+            csv.writer(f).writerow(fields.split())
     print(f'Private qualitative indexes: {args.out}; review gaps before coding. No outcomes inferred.')
 
 
