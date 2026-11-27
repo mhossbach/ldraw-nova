@@ -16,17 +16,23 @@ def finite(value, name):
     return a
 
 
-def mesh(value):
-    tri = finite(value, 'triangles')
-    if tri.ndim != 3 or tri.shape[1:] != (3, 3) or not len(tri):
-        raise ValueError('Expected nonempty triangle array (N, 3, 3)')
+def nondegenerate(tri):
+    """Drop zero-area faces in their native frame, before transforming vertices."""
     normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     if not np.isfinite(normals).all():
         raise ValueError('Nonfinite triangle normal')
     valid = normals.any(axis=1)
-    if not valid.any():
-        raise ValueError('Degenerate geometry: no measurable faces')
     return tri if valid.all() else tri[valid]
+
+
+def mesh(value):
+    tri = finite(value, 'triangles')
+    if tri.ndim != 3 or tri.shape[1:] != (3, 3) or not len(tri):
+        raise ValueError('Expected nonempty triangle array (N, 3, 3)')
+    tri = nondegenerate(tri)
+    if not len(tri):
+        raise ValueError('Degenerate geometry: no measurable faces')
+    return tri
 
 
 @dataclass
@@ -62,7 +68,9 @@ class Scene:
         for inst in self.instances:
             key = inst.mesh, inst.matrix.tobytes()
             if key not in oriented:
-                points = self.meshes[inst.mesh].reshape(-1, 3) @ inst.matrix.T
+                points = self.meshes[inst.mesh].reshape(-1, 3)
+                if not np.array_equal(inst.matrix, np.eye(3)):
+                    points = points @ inst.matrix.T
                 oriented[key] = points.min(0), points.max(0)
             a, b = oriented[key]
             lo = np.minimum(lo, a + inst.position)

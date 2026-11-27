@@ -13,10 +13,10 @@ from ldraw_tools.shape.sampling import Orthographic
 FIX = Path(__file__).parent / "fixtures/shape"
 
 
-def load(tmp_path, filename, content):
+def load(tmp_path, filename, content, transform=None):
     (tmp_path / filename).write_bytes(content)
     spec = json.loads((FIX / "reference.json").read_text())
-    spec.update(mesh=filename, source_to_ldu=np.eye(4).tolist())
+    spec.update(mesh=filename, source_to_ldu=(np.eye(4) if transform is None else transform).tolist())
     path = tmp_path / "spec.json"
     path.write_text(json.dumps(spec))
     return load_reference(path)
@@ -55,6 +55,16 @@ def test_one_collapsed_stl_facet(tmp_path):
     surface = trimesh.Trimesh(vertices=np.eye(3), faces=[[0, 1, 2], [0, 0, 0]], process=False)
     scene, _, info = load(tmp_path, "mixed.stl", surface.export(file_type="stl"))
     assert len(scene.meshes[0]) == 1 and info["discarded_degenerate"] == 1
+
+
+def test_collinear_reference_face_before_oblique_registration(tmp_path):
+    pytest.importorskip('trimesh')
+    tx = np.eye(4)
+    tx[:3, :3] = np.linalg.qr(np.random.default_rng(12).normal(size=(3, 3)))[0]
+    tx[:3, 3] = [3, 5, 19]
+    scene, _, info = load(tmp_path, 'flat.obj', b'v 1 2 3\nv 2 5 7\nv 4 11 15\nv 0 0 0\nf 1 2 3\nf 1 2 4\n', tx)
+    assert len(scene.meshes[0]) == 1 and info['discarded_degenerate'] == 1
+    np.testing.assert_allclose(info['source_to_ldu'], tx, atol=1e-14)
 
 
 def test_default_views_frame_the_registered_target_and_replay(tmp_path):

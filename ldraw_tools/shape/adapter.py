@@ -11,7 +11,7 @@ from ..builder import build_plan, load_plan
 from ..common import jsonable, normalized
 from ..connectivity import placement_path
 from ..document import parse_source, physical_context
-from .core import Instance, Scene
+from .core import Instance, Scene, nondegenerate
 
 MAX_INSTANCES = 100_000
 MAX_CACHED_FACES = 4_000_000
@@ -71,7 +71,7 @@ class Facets:
             if isinstance(obj, Piece):
                 chunk = chunk @ np.asarray(obj.matrix.rows).T + jsonable(obj.position)
             chunks.append(chunk)
-        self.cache[key] = np.concatenate(chunks) if chunks else np.empty((0, 3, 3))
+        self.cache[key] = nondegenerate(np.concatenate(chunks)) if chunks else np.empty((0, 3, 3))
         return self.cache[key]
 
 

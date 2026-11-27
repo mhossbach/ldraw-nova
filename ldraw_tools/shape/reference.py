@@ -8,7 +8,7 @@ import jsonschema
 import numpy as np
 
 from ..common import DATA
-from .core import Scene, finite
+from .core import Scene, finite, mesh
 from .sampling import Orthographic
 
 
@@ -62,7 +62,10 @@ def load_reference(path):
         raise ValueError('Expected a reference with triangle faces')
     if len(model.faces) > 4_000_000 or model.faces.min() < 0 or model.faces.max() >= len(model.vertices):
         raise ValueError('Invalid face indices or reference exceeds four million triangles')
-    scene = Scene.single(model.triangles @ tx[:3, :3].T + tx[:3, 3])
+    # Remove collinear source vertices before rotation/translation introduces
+    # roundoff into their zero cross product (and before float32 BVH upload).
+    triangles = mesh(model.triangles)
+    scene = Scene.single(triangles @ tx[:3, :3].T + tx[:3, 3])
     bounds = scene.bounds()
     views = {name: Orthographic.fitted(view, bounds) if isinstance(view, str) else sampler(view)
              for name, view in zip(names, requested)}
