@@ -31,7 +31,9 @@ Save a JSON spec beside the mesh. For example, **if** source axes and datum alre
 
 The transform multiplies a homogeneous column vector. Use a uniform scale, axis conversion (either handedness) and translation in LDU. Open surfaces and multiple bodies/materials are allowed. Materials do not affect measurement. Relative mesh paths resolve beside the spec.
 
-Omit `views` for top, front, side and iso windows fitted to the **registered reference alone**. Or use a mixed list, e.g. `"views": ["top", "iso", { ... }]`. A manual view object is:
+Omit `views` for top, front (from −Z), right (from +X) and iso (front/right/above). `side` is an alias for right. Image rows point down, as in Nova's review cameras. The **registered reference alone** sets the lateral grid: 256 pixels across its longest projected box dimension plus margin. Use a finer manual pitch for small details on a large target (e.g. 2,000 LDU spans about 7.8 LDU/pixel).
+
+Only the start plane along the viewing direction adapts to the nearer of the reference and model bounds. Across revisions compare the same pixels' deltas, masks and world points, not raw distances from different start planes. To compare absolute depths on a common datum, add `dot(corner, direction)` to each depth. To freeze the whole sensor, copy its manifest `sensor` as a manual view and check the framing warnings on **each** revision. Preset names and manual views may be mixed. A manual view object is:
 
 ```json
 {"name":"quarter", "kind":"orthographic", "corner":[-200,-120,-80],
@@ -43,7 +45,7 @@ Pixel `(row, col)` starts at `corner + pitch*((col+0.5)*u + (row+0.5)*v)` in the
 
 ## Make and check one revision
 
-1. Measure the first connected draft. Compare `reference_bounds` and `model.bounds` (min, max and size in X,Y,Z LDU) to the brief and intended datum. Fix registration errors before editing placements. A plane/bounds warning means part of that box may be behind the sensor.
+1. Measure the first connected draft. Compare `reference_bounds` and `model.bounds` (min, max and size in X,Y,Z LDU) to the brief and intended datum. Fix registration errors before editing placements. Check per-view `warnings`: a box behind/crossing the plane or outside the row/column range means full coverage is not assured. These tests use conservative bounds, not just hits at border pixels. For full comparisons enlarge the manual window or move its plane and remeasure both variants; do not interpret a clipped region as agreement.
 2. Open the labelled PNG. Compare depth on the shared scale and look separately at regions with only a reference hit (missing coverage) or only a model hit (extra coverage or incomplete reference). A ray through a gap may see an internal part. Top views include studs, typically 4 LDU proud of the body.
 3. Probe a sample, using zero-based array coordinates, not PNG screen coordinates. Extrema are examples, not scores. On a shared hit, inspect the signed distance, both world points, and `placement.plan_path` if the source is a plan. A miss has no responsible actual placement. On an ambiguous hit inspect the two candidate placements: depth is valid, attribution is not unique.
 4. Remeasure after a targeted change using the **same** reference and sensors. Use separate output directories to keep both snapshots. If either visible outline meets the frame edge, enlarge the view and remeasure both drafts. Compare neighbouring pixels and another view rather than optimizing a single extremum. Use build and visual review to check the construction itself.

@@ -89,7 +89,7 @@ def test_default_views_frame_the_registered_target_and_replay(tmp_path):
     path = tmp_path/'spec.json'
     path.write_text(json.dumps(spec))
     scene, views, _ = load_reference(path)
-    assert list(views) == ['top', 'front', 'side', 'iso']
+    assert list(views) == ['top', 'front', 'right', 'iso']
     for name, sensor in views.items():
         offsets = scene.meshes[0].reshape(-1, 3) - sensor.corner
         assert (offsets @ sensor.direction > 0).all()
@@ -100,6 +100,27 @@ def test_default_views_frame_the_registered_target_and_replay(tmp_path):
         indices = np.array([0, np.prod(sensor.shape)-1])
         np.testing.assert_array_equal(replay.rays_at(indices).origins, sensor.rays_at(indices).origins)
         np.testing.assert_array_equal(replay.direction, sensor.direction)
+
+
+@pytest.mark.parametrize('name,d,u,v', [
+    ('front', [0, 0, 1], [1, 0, 0], [0, 1, 0]),
+    ('right', [-1, 0, 0], [0, 0, 1], [0, 1, 0]),
+    ('side', [-1, 0, 0], [0, 0, 1], [0, 1, 0]),
+    ('top', [0, 1, 0], [1, 0, 0], [0, 0, -1]),
+    ('iso', [-1, 1, 1], [1, 0, 1], [1, 2, -1]),
+])
+def test_preset_camera_axes(name, d, u, v):
+    sensor = Orthographic.fitted(name, dict(min=[-12, 3, -4], max=[7, 10, 22]))
+    for actual, expected in ((sensor.direction, d), (sensor.u, u), (sensor.v, v)):
+        np.testing.assert_allclose(actual, expected / np.linalg.norm(expected), atol=1e-14)
+    assert np.linalg.det([sensor.u, sensor.v, sensor.direction]) == pytest.approx(1)
+
+
+def test_manual_framing_reports_fully_hidden_and_lateral_bounds():
+    sensor = Orthographic(corner=[0, 0, 0], u=[1, 0, 0], v=[0, 1, 0], direction=[0, 0, 1],
+                          pitch=1, width=10, height=10)
+    warnings = list(sensor.framing_warnings(dict(min=[20, -8, -5], max=[22, -3, -1]), 'model'))
+    assert len(warnings) == 3 and 'Entire model bounds behind' in warnings[0]
 
 
 @pytest.mark.parametrize("digits", [6, 8])

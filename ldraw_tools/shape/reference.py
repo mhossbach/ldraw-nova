@@ -18,7 +18,7 @@ def registration(matrix):
         raise ValueError('source_to_ldu must be affine with final row [0,0,0,1]')
     u, scales, vt = np.linalg.svd(tx[:3, :3])
     if scales[-1] <= 0 or not np.allclose(scales, scales.mean(), atol=0, rtol=2e-6):
-        raise ValueError('Registration must use a uniform nonzero scale and orthogonal axes')
+        raise ValueError('Registration must use a uniform nonzero scale and orthogonal axes (keep at least six decimal places before scaling unit vectors)')
     tx = tx.copy()
     tx[:3, :3] = scales.mean() * (u @ vt)
     return tx
@@ -30,7 +30,7 @@ def sampler(view):
     return Orthographic(**{k: v for k, v in view.items() if k not in ('name', 'kind')})
 
 
-def load_reference(path):
+def load_reference(path, *, model_bounds=None):
     path = Path(path)
     spec_bytes = path.read_bytes()
     spec = json.loads(spec_bytes.decode('utf-8-sig'))
@@ -39,7 +39,7 @@ def load_reference(path):
     except jsonschema.ValidationError as exc:
         raise ValueError(f'Reference spec {exc.json_path}: {exc.message}') from exc
     tx = registration(spec['source_to_ldu'])
-    requested = spec.get('views', ['top', 'front', 'side', 'iso'])
+    requested = spec.get('views', ['top', 'front', 'right', 'iso'])
     names = [v if isinstance(v, str) else v['name'] for v in requested]
     if len(set(names)) != len(names):
         raise ValueError('Duplicate view name')
@@ -67,7 +67,7 @@ def load_reference(path):
     triangles = mesh(model.triangles)
     scene = Scene.single(triangles @ tx[:3, :3].T + tx[:3, 3])
     bounds = scene.bounds()
-    views = {name: Orthographic.fitted(view, bounds) if isinstance(view, str) else sampler(view)
+    views = {name: Orthographic.fitted(view, bounds, model_bounds) if isinstance(view, str) else sampler(view)
              for name, view in zip(names, requested)}
     info = dict(spec=spec, bounds=bounds, spec_sha256=hashlib.sha256(spec_bytes).hexdigest(),
                 mesh_sha256=hashlib.sha256(raw).hexdigest(), source_to_ldu=tx.tolist(),

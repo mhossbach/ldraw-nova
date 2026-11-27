@@ -81,6 +81,46 @@ def test_ambiguous_depth_survives_probe(tmp_path, fixture_library):
     assert {p['plan_path'] for p in pixel['candidates']} == {'good/skin', 'shifted/skin'}
 
 
+def test_preset_sees_raised_body_and_off_centre_stud(tmp_path, fixture_library):
+    trimesh = pytest.importorskip('trimesh')
+    pytest.importorskip('embreex')
+    body = trimesh.creation.box(extents=[40, 24, 40])
+    body.apply_translation([0, 12, 0])
+    body.export(tmp_path/'body.obj')
+    spec = tmp_path/'spec.json'
+    spec.write_text(json.dumps(dict(version=1, mesh='body.obj', source_to_ldu=np.eye(4).tolist())))
+    # One octagonal, 4-LDU-high stud in the front-right quadrant. Seeing the
+    # underside or the body where its cap belongs would give a plausible wrong ID.
+    stud = trimesh.creation.cylinder(radius=6, height=4, sections=8).triangles[:, :, [0, 2, 1]] + [10, -2, -10]
+    faces = '\n'.join('3 16 ' + ' '.join(map(str, t.flat)) for t in np.concatenate([body.triangles, stud]))
+    model, out = tmp_path/'block.mpd', tmp_path/'out'
+    grids = []
+    for rise in (0, 8, 80):  # also beyond any one-reference-diagonal stand-off
+        model.write_text(f'0 FILE main.ldr\n0 Block\n1 4 0 {-rise} 0 1 0 0 0 1 0 0 0 1 block.dat\n'
+                         f'0 NOFILE\n0 FILE block.dat\n0 Block\n0 !LDRAW_ORG Unofficial_Part\n{faces}\n0 NOFILE\n')
+        report, _ = run(measure_args(out, model=model, spec=spec))
+        manifest = json.loads(Path(report['manifest']).read_text())
+        top, front, right, iso = manifest['views']
+        sensor = top['sensor']
+        grids.append((sensor['width'], sensor['height'], sensor['pitch'], sensor['corner'][::2]))
+        assert top['warnings'] == []
+        with np.load(out/top['data']) as data:
+            delta = data['delta']
+            assert np.nanmin(delta) == pytest.approx(-rise-4) and np.nanmax(delta) == pytest.approx(-rise)
+            rows, cols = np.where(np.isclose(delta, -rise-4))
+            assert rows.min() > len(delta)/2 and cols.min() > delta.shape[1]/2
+        cap = probe(out, 'top', int(rows[0]), int(cols[0]))
+        assert cap['actual_point'][1] == pytest.approx(-rise-4) and cap['placement']['part'] == 'block.dat'
+        if rise == 0:
+            for view, coord, surface in [(front, 2, -20), (right, 0, 20)]:
+                s = view['sensor']
+                point = probe(out, view['name'], s['height']//2, s['width']//2)['actual_point']
+                assert point[coord] == pytest.approx(surface)
+        else:
+            assert any('row range' in msg for msg in front['warnings'])
+    assert grids[0] == grids[1] == grids[2]
+
+
 def test_sensor_plane_inside_bounds(tmp_path, fixture_library):
     pytest.importorskip('trimesh')
     pytest.importorskip('embreex')

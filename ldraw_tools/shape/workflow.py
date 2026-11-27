@@ -47,15 +47,16 @@ def measure(source, spec, parts, *, outdir):
     from .preview import preview
 
     dest = Path(outdir).absolute()
-    ref_scene, sensors, reference = load_reference(spec)
     start = perf_counter()
     scene, owners, model = model_scene(source, parts)
     model.update(instances=len(owners), local_meshes=len(scene.meshes), bounds=scene.bounds(),
                  local_triangles=sum(map(len, scene.meshes)),
                  placed_triangles=sum(len(scene.meshes[i.mesh]) for i in scene.instances))
+    extracted_ms = 1000*(perf_counter()-start)
+    ref_scene, sensors, reference = load_reference(spec, model_bounds=model['bounds'])
     built = perf_counter()
     ref, actual = prepare(ref_scene), prepare(scene)
-    timings = dict(model_extraction=round(1000*(built-start), 2), backend_build=round(1000*(perf_counter()-built), 2), views={})
+    timings = dict(model_extraction=round(extracted_ms, 2), backend_build=round(1000*(perf_counter()-built), 2), views={})
     manifest = dict(version=2, units='LDU', model=model, reference=reference, backend='embree',
                     tie_ldu=TIE_LDU, owner_codes=dict(miss=MISS, ambiguous=AMBIGUOUS),
                     versions={k: version(k) for k in ('numpy', 'pyldraw3', 'trimesh', 'embreex')}, views=[])
@@ -80,8 +81,8 @@ def measure(source, spec, parts, *, outdir):
         np.savez_compressed(dest / data, **arrays)
         preview(arrays, dest / image)
         counts, extrema = view_summary(arrays)
-        warnings = [f'Sensor plane intersects {label} bounds' for label, item in [('reference', reference), ('model', model)]
-                    if sensor.cuts_bounds(item['bounds'])]
+        warnings = [warning for label, item in [('reference', reference), ('model', model)]
+                    for warning in sensor.framing_warnings(item['bounds'], label)]
         manifest['views'].append(dict(name=name, sensor=sensor.spec(name), data=data, preview=image,
                                       counts=counts, extrema=extrema, warnings=warnings))
     _json(manifest_path, manifest)

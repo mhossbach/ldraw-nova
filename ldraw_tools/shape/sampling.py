@@ -8,13 +8,17 @@ from .core import Rays, finite
 MAX_PIXELS = 4_194_304
 
 
+def box_corners(bounds):
+    return np.array(list(product(*zip(bounds['min'], bounds['max']))))
+
+
 class Orthographic:
     def __init__(self, *, corner, u, v, direction, pitch, width, height):
         self.corner = finite(corner, 'corner')
         basis = finite([u, v, direction], 'sensor axes')
         if (self.corner.shape != (3,) or basis.shape != (3, 3) or
                 not np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=3e-6)):
-            raise ValueError('Expected corner and three orthonormal sensor axes')
+            raise ValueError('Expected corner and three orthonormal sensor axes (keep at least six decimal places in unit vectors)')
         # Polar factor preserves the handedness of rounded sensor frames.
         if not np.allclose(basis @ basis.T, np.eye(3), rtol=0, atol=1e-14):
             left, _, right = np.linalg.svd(basis)
@@ -27,29 +31,44 @@ class Orthographic:
         self.pitch, self.shape = pitch, (height, width)
 
     @classmethod
-    def fitted(cls, name, bounds):
-        """Frame only the registered target, so changing the model cannot move a ray."""
+    def fitted(cls, name, bounds, model_bounds=None):
+        """Reference-fixed image grid; start the rays upstream of both surfaces."""
+        # Directions point from camera to subject (opposite the offsets in
+        # external.view_camera). Image rows increase opposite camera up.
         direction, down = {
-            'top': ([0, 1, 0], [0, 0, 1]), 'front': ([0, 0, -1], [0, 1, 0]),
-            'side': ([-1, 0, 0], [0, 1, 0]), 'iso': ([-1, 1, -1], [0, 1, 0]),
-        }[name]
+            'top': ([0, 1, 0], [0, 0, -1]), 'front': ([0, 0, 1], [0, 1, 0]),
+            'right': ([-1, 0, 0], [0, 1, 0]), 'iso': ([-1, 1, 1], [0, 1, 0]),
+        }['right' if name == 'side' else name]
         d = direction / np.linalg.norm(direction)
-        u = np.cross(d, down)
+        u = np.cross(down, d)
         u /= np.linalg.norm(u)
-        v = np.cross(u, d)
+        v = np.cross(d, u)
         axes = np.array([u, v, d])
-        corners = np.array(list(product(*zip(bounds['min'], bounds['max'])))) @ axes.T
+        corners = box_corners(bounds) @ axes.T
         lo, hi = corners.min(0), corners.max(0)
-        # Cover a flat or edge-on target too. Two pixels of margin on each side.
         pitch = max((hi-lo)[:2].max(), 1.) / 256
-        width, height = np.ceil((hi-lo)[:2] / pitch).astype(int) + 4
-        return cls(corner=(lo - 2*pitch) @ axes, u=u, v=v, direction=d, pitch=pitch,
+        # Keep the lateral margin constant across revisions (~5% of long side).
+        pad = 13
+        width, height = np.ceil((hi-lo)[:2] / pitch).astype(int) + 2*pad
+        lo[:2] -= pad * pitch
+        if model_bounds is not None:
+            lo[2] = min(lo[2], (box_corners(model_bounds) @ d).min())
+        lo[2] -= pitch  # clearance from the *nearer* bound, not a limit on protrusions
+        return cls(corner=lo @ axes, u=u, v=v, direction=d, pitch=pitch,
                    width=int(width), height=int(height))
 
-    def cuts_bounds(self, bounds):
-        corners = np.array(list(product(*zip(bounds['min'], bounds['max']))))
-        distances = (corners-self.corner) @ self.direction
-        return distances.min() <= 0 <= distances.max()
+    def framing_warnings(self, bounds, label):
+        offsets = box_corners(bounds) - self.corner
+        depths = offsets @ self.direction
+        if depths.max() < 0:
+            yield f'Entire {label} bounds behind sensor plane; not measurable'
+        elif depths.min() <= 0:
+            yield f'Sensor plane intersects {label} bounds'
+        h, w = self.shape
+        for axis, size, dimension in ((self.u, w, 'column'), (self.v, h, 'row')):
+            projected = offsets @ axis / self.pitch
+            if projected.min() < -1e-8 or projected.max() > size + 1e-8:
+                yield f'{label.capitalize()} bounds extend outside {dimension} range; coverage may be incomplete'
 
     def spec(self, name):
         height, width = self.shape
