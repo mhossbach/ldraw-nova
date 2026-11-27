@@ -46,7 +46,13 @@ def index(slot, transcript=None):
         if msg is None:
             gaps.append(f'malformed transcript line {i}'); continue
         kind = msg.get('type')
-        if kind == 'result': final = True
+        if kind in ('result','agent_settled'): final = True
+        if kind == 'tool_execution_start':
+            t = tool(msg['toolCallId']); t['name'] = msg['toolName']; t['calls'].append(i)
+        elif kind == 'tool_execution_end':
+            tool(msg['toolCallId'])['results'].append(dict(line=i,error=msg['isError']))
+        elif kind == 'message_end' and msg['message'].get('role') == 'assistant':
+            if any(b.get('type') == 'text' for b in msg['message']['content']): notes.append(i)
         if kind not in ('assistant','user'): continue
         content = msg.get('message',{}).get('content',[])
         for b in content if isinstance(content,list) else []:

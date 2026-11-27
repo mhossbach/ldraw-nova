@@ -9,7 +9,13 @@ from reference_pilot import schedule
 
 
 def rows(results):
-    for job in schedule():
+    freeze = results/'freeze.json'
+    if freeze.exists() and json.loads(freeze.read_bytes()).get('protocol') == 'pi-oauth-v1':
+        from pi_pilot import jobs
+        planned = jobs()
+    else:
+        planned = schedule()
+    for job in planned:
         folder = results / f"slot-{job['slot']:02d}"
         base = {k: job[k] for k in ('slot', 'repeat', 'case', 'arm')}
         runfile, scorefile = folder/'run.json', folder/'score.json'

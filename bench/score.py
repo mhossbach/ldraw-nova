@@ -236,7 +236,11 @@ def score_run(folder, brief):
     metrics, geometry = model_metrics(model) if model else (dict(present=False, checks_passed=False), None)
     review = root / 'review' / 'review.json'
     reviewed = json.loads(review.read_text()) if review.exists() else None
-    transcript = transcript_metrics(folder / 'transcript.jsonl')
+    if run.get('protocol') == 'pi-oauth-v1':
+        from pi_transcript import metrics as pi_metrics
+        transcript = pi_metrics(folder / 'transcript.jsonl')
+    else:
+        transcript = transcript_metrics(folder / 'transcript.jsonl')
     trace = trace_metrics(root / 'trace.jsonl')
     checks = brief_checks(brief, metrics, geometry)
     shape = {}

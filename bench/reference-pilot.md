@@ -1,5 +1,7 @@
 # Reference pilot — operator protocol (approval required before --execute)
 
+**Current four-slot launch:** use [Pi / ChatGPT OAuth, Astra High](pi-pilot.md). The Opus/API launcher and release requirements below are historical for this block; do not mix protocols or use its launch commands.
+
 **Question:** does access to Nova's reference-analysis workflow improve the *finished registered LEGO surface* under a fixed budget? Not a tool-invocation test. Eight attempts, not eight successful deliveries. No Haiku, calibration ramp, ordinary controls or extra retries in this pilot. Do not start the larger experiment on the strength of two repeats.
 
 The [operator-only qualitative protocol](pilot-usage.md) adds passive recording and retrospective coding. No prompt, Shape implementation, camera, station, quantitative criterion or blind rating changes.
