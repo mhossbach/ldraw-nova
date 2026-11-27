@@ -45,7 +45,7 @@ def report(entry):
     entry = Path(entry).resolve()
     root = entry.parent  # the entry document sits at its checkout's root
     files = [entry, *required(entry)]
-    rows = [dict(file=os.path.relpath(p, root), bytes=p.stat().st_size, tokens=tokens(p)) for p in files]
+    rows = [dict(file=Path(os.path.relpath(p, root)).as_posix(), bytes=p.stat().st_size, tokens=tokens(p)) for p in files]
     corpus = sorted((root / 'docs/agent').rglob('*.md'))
     return dict(entry=os.path.relpath(entry, root), required=rows,
                 required_tokens=sum(r['tokens'] for r in rows),
