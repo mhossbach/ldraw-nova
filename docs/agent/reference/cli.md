@@ -21,7 +21,7 @@ Run `./ldraw-agent lint MODEL.plan.json` or `./ldraw-agent lint MODEL.mpd` for J
 
 Keep named module `attach` mounts when editing their contents. Lint checks the resolved geometry in every installed copy. If a member uses `on` or `under`, or another placement seats on either member, read the conditional finding’s `source_review`. Its `geometry_status` describes the physical comparison. The replacement pose is a target for the authored seat. For dependents, inspect the proposed target ID or nested path and face-relative selector or stud offset. A null selector needs manual resolution. Preserve the bindings and compare dependent poses and orientations after rebuilding, especially when roll is automatic. Generated members, mirrors, snaps, flex routes and declared structural or mechanism constraints can limit source coverage.
 
-Both suggestion statuses include an `action`. Occupied sites identify the stationary peer and report the two connector endpoints before and after the edit, in world coordinates. For a collision comparison, `before` lists the original witnesses against that installed neighbour and `after` gives Nova’s replacement witness. Part–colour availability remains unknown. The constructor chooses the design and validates any edited model. Inspect `validation`, `counts` and `budget_exhausted`, or save the JSON with `--report NEW_FILE`. [Policy, examples and measured limitations](../../reports/design-lint-revised.md)
+Both suggestion statuses include an `action`. Occupied sites identify the stationary peer and report the two connector endpoints before and after the edit, in world coordinates. For a collision comparison, `before` lists the original witnesses against that installed neighbour and `after` gives Nova’s replacement witness. Part–colour availability remains unknown. The constructor chooses the design and validates any edited model. Inspect `validation`, `counts` and `budget_exhausted`, or save the JSON with `--report NEW_FILE`. [Policy, examples and measured limitations](../../../bench/design-lint/design-lint-revised.md)
 
 ## Setup
 
@@ -426,8 +426,9 @@ The package README owns one fenced `ldraw-knowledge` JSON list. Each entry has a
 stable `id`, `title`, `scope`, `lesson`, qualified `aliases` and `families`.
 `kind`, `subjects` and `techniques` describe independent dimensions. Paths such as
 `model`, `plan`, `manual`, `visual_review` and `generator` are repository-relative.
-`model_sha256` binds an entry to its reviewed model. The authored `limits` and
-linked `audit` must retain missing parent interfaces and check coverage.
+`model_sha256` binds an entry to its reviewed model. The authored `limits`, and
+the `visual_review` file where there is one, must record missing parent
+interfaces and check coverage.
 
 Keep one lesson entry per distinct construction. Colour variants and identical
 copies share it; studies and cutaways identify their actual parent/selection.

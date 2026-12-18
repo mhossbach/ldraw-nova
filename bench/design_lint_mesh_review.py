@@ -20,7 +20,7 @@ def main():
     executable = tool_path('ldraw-mujoco')
     if not executable:
         raise SystemExit('The material review requires ldraw-mujoco in bin/ or on PATH')
-    with gzip.open('docs/reports/design-lint-policy-evidence.json.gz', 'rt') as source:
+    with gzip.open('bench/design-lint/design-lint-policy-evidence.json.gz', 'rt') as source:
         model = next(m for m in json.load(source)['models'] if m['input'] == 'examples/copper-bean/copper-bean.mpd')
     original = Path(model['input']).read_bytes()
     if hashlib.sha256(original).hexdigest() != model['sha256']:

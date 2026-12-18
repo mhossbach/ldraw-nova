@@ -1,4 +1,4 @@
-"""Measure one lint run per fresh process. See docs/reports/design-lint-performance.md."""
+"""Measure one lint run per fresh process. See bench/design-lint/design-lint-performance.md."""
 import argparse
 from collections import Counter
 from contextlib import ExitStack

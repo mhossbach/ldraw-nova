@@ -6,18 +6,20 @@ Some of the things you get when the building process finishes:
 
 - **Metrics:** timings for each stage, including planning, tool execution and thinking where exposed by the runtime.
 - **Visual evidence:** xray mosaic(s), stills and previews from different perspectives.
-- **[LDraw](https://www.ldraw.org/) model:** a `ai-NAME.mpd` model file, also including agent-related metainfo and licensing like e.g.
-
-  ```text
-	0 FILE model.ldr
-	0 [AI-GENERATED] Harbour tower crane
-	0 Name: model.ldr
-	0 Author: Claude Code (Claude Sonnet 5.5, claude-sonnet-5-5)
-	0 !LDRAW_ORG Model
-	0 !LICENSE CC-BY-NC
-	0 Allows sharing and adapting for noncommercial purposes only, with attribution to the AI that authored the current model.
-	0 !KEYWORDS AI, AI-generated
-  ```
+- **[LDraw](https://www.ldraw.org/) model:** a single `ai-NAME.mpd` file with...
+	- **📐** [**Model's physics**](#physics-validation) validated by the agent via [MuJoCo](https://github.com/google-deepmind/mujoco)
+	- Agent-related **metainfo** and **licensing** like e.g.
+	
+	  ```text
+		0 FILE model.ldr
+		0 [AI-GENERATED] Harbour tower crane
+		0 Name: model.ldr
+		0 Author: Claude Code (Claude Sonnet 5.5, claude-sonnet-5-5)
+		0 !LDRAW_ORG Model
+		0 !LICENSE CC-BY-NC
+		0 Allows sharing and adapting for noncommercial purposes only, with attribution to the AI that authored the current model.
+		0 !KEYWORDS AI, AI-generated
+	  ```
 
 Also, a **converter script**  `prepare-glb.sh` is provided to convert `.mpd`  produced models into  `.glb` format, to be edited in **Blender** and other 3D and CAD editors.
 
@@ -76,6 +78,62 @@ To stop it:
 ```bash
 docker compose down
 ```
+
+## Install - main branch
+
+> [!NOTE]
+> This installs the **current** ldraw-nova on your own machine, without Docker.
+> Everything goes inside the cloned folder (about 1.5 GB): nothing is installed system-wide and your shell profile is not edited.
+> The only exception is optional: on Debian/Ubuntu, setup offers `sudo apt-get` if `curl`, `tar` or `unzip` are missing.
+
+Run **ldraw-nova** on **macOS** (Apple silicon or Intel), **Linux** (x86_64 or arm64) or **Windows** through WSL2 with Ubuntu. You'll need [Git](https://git-scm.com/downloads), `curl`, `tar`, `unzip`, network access, and an AI agent that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex).
+
+**1. Install** [LeoCAD](https://www.leocad.org/) yourself, as setup never installs it. Agents use it to render the images they inspect, and you can use it to open the models they generate:
+
+| System  | Install LeoCAD |
+| ------- | -------------- |
+| macOS   | Open the `.dmg`, drag `LeoCAD.app` to `/Applications`, then open it once so that macOS lets it run. |
+| Linux   | Install the AppImage or the package, so that `leocad` is on your `PATH`. |
+| Windows | In PowerShell, run `wsl --install -d Ubuntu-24.04` once. In the Ubuntu terminal, install the **Linux** LeoCAD so that `leocad` is on your `PATH`; WSLg shows its window. |
+
+On Linux and WSL2, LeoCAD needs an X display to render, even when nothing appears on screen: a desktop session or WSLg provides one, and a headless machine needs Xvfb. See [Local setup](docs/setup.md) for the OpenGL and X libraries it uses.
+
+**2. Clone** the repo. On Windows, do it in the Ubuntu terminal, inside your Linux home (not under `/mnt/c`):
+
+```bash
+git clone https://github.com/anteloc/ldraw-nova.git
+cd ldraw-nova
+```
+
+**3. Check** your machine. This changes nothing: it finds LeoCAD and lists what would be installed:
+
+```bash
+./setup.sh --check
+```
+
+**4. Install** the tools and the LDraw parts library. Setup asks before changing anything (`--yes` answers yes to every question) and ends with a one-brick test render:
+
+```bash
+./setup.sh
+```
+
+**5. Set** the environment. Setup prints a few `export` lines (`LDRAW_DIR`, `LDRAWDIR`, ...): add them to `~/.zshrc` on macOS, or to `~/.bashrc` and `~/.profile` on Linux and WSL2. Optionally, add your TypeSafe API key for semantic search; without it, agents fall back to full-text search:
+
+```bash
+export TYPESAFE_API_KEY=...
+```
+
+Then open a new terminal, so that it picks up the new variables.
+
+**6. Verify** that every tool is found:
+
+```bash
+./ldraw-agent doctor
+```
+
+**7. Build** a model: start your agent from the repo root, in that new terminal, and give it a model idea, e.g. *"Build a harbour tower crane"*. Results (`ai-NAME.mpd`, previews, xray mosaics and timings) go to `output/<task>/`.
+
+For details, options and troubleshooting, see [Local setup](docs/setup.md). To browse the reference models agents learn from, run `./model-selector.sh` and open http://127.0.0.1:8770/.
 
 ## Why all of this?
 
@@ -144,6 +202,36 @@ flowchart TD
     build --> model[LDraw model]
     model --> review[Inspect and repair]
     review --> plan
+```
+
+## Physics validation
+
+Generated models **physics** are now **validated for stability** via [MuJoCo](https://github.com/google-deepmind/mujoco), wrapped on a **new agentic tool** named [ldraw-mujoco](https://github.com/anteloc/ldraw-mujoco#check-a-model-stage-by-stage) to build a **physics debugging tool** 🤓
+
+Validation process is **iterative**, with this new tool reporting **geometry** and **stability errors** to the agent like a debugger would do.
+
+Error reports include **references** to the LDraw **source code lines** causing the errors and **fix hints**, so the agent can fix exactly those lines and validate again:
+
+```mermaid
+flowchart LR
+    M(["model.mpd"]) --> I
+    I["<b>1 · interference</b><br/>Do parts clip into each other?<br/><br/><i>pyldraw3: reads the model<br/>libigl: measures overlaps</i>"]
+    S["<b>2 · support</b><br/>Is every part held by its connectors?<br/><br/><i>pyldraw3: finds connections<br/>MuJoCo: builds the bodies<br/>libigl: checks what touches</i>"]
+    H["<b>3 · hold</b><br/>Does it stay put for 5 s?<br/><br/><i>MuJoCo: simulates gravity</i>"]
+    P(["passed"])
+    F["<b>agent applies the fixes</b><br/>edits the lines the report names"]
+
+    I --> S
+    S -->|both pass| H
+    H -->|holds| P
+    S -->|clash, misaligned<br/>or floating| F
+    H -->|a part moved| F
+    F --> I
+
+    classDef ok fill:#e6f4e6,stroke:#3b8f3b,color:#143314
+    classDef fix fill:#fff1dc,stroke:#c77a00,color:#4a2c00
+    class P ok
+    class F fix
 ```
 
 ## Agent's informational sources
