@@ -60,8 +60,8 @@ def select(choices):
         rows[edit.candidate['section'], edit.run.row].append(edit)
     used = set()
     selected = []
-    # Only plain rectangles can compete across axes. Reconsider shorter
-    # windows in rows where another direction claimed some of the placements.
+    # Catalogue pairs compete as individual rows alongside the reviewed axes.
+    # Reconsider shorter windows after another row claims some placements.
     while rows:
         winners = [edit for row in rows.values() for edit in best_row(row)]
         for edit in sorted(winners, key=lambda e: (e.score, -e.number), reverse=True):

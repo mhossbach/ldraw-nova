@@ -12,7 +12,7 @@ If the hold reports movement, open each reported `xray/hold-failure-*/mosaic.png
 
 ## Review lint suggestions
 
-After structural changes and before finalizing, read the build summary. Lint considers runs of two to four plain bricks, plates, tiles or compatible slopes. `design.cantilever` reports plate projections separately. You decide whether an edit, a test or neither is warranted.
+After structural changes and before finalizing, read the build summary. Lint considers reviewed runs of 2–4 parts and sampled catalogue pairs. For pairs marked `discovery`, inspect changed recesses, unused connectors and the visible seam. `design.cantilever` reports plate projections separately. You decide whether an edit, a test or neither is warranted.
 
 1. In `build PLAN --report FILE`, `lint.optimization.recommended` lists one-based candidate numbers checked together at the proposed poses. Savings are estimates for this disjoint selection. Never sum overlapping alternatives. Check connector, optimization and assessment coverage separately.
 2. `accepted` means the geometric checks passed, not approval to edit. Review per-copy caveats on `conditional` candidates. Compare `visible_seam` and `unknown` with renders. Even `low_risk` is approximate. Keep intentional joints, patterns, strength, assembly order and function.

@@ -133,7 +133,7 @@ Plans, generators, logs, manifests, BOMs, check reports and review bundles are i
 | `search parts 'slope 45 2 x 2'` | find part numbers by description |
 | `part CODE` | origin, body size, studs and sockets by face |
 | `build PLAN` | build and check; `--quiet` prints one line, `--report FILE` saves the complete report |
-| `lint FILE` | inspect rectangular and slope runs, estimated savings and step-specific plate projections without changing the model |
+| `lint FILE` | inspect consolidation runs, catalogue pairs, estimated savings and step-specific plate projections without changing the model |
 | `review PLAN --outdir DIR` | build, check, render previews and compare BOMs; `--draft` renders a failing model |
 | `colours QUERY` | colour codes by name |
 
