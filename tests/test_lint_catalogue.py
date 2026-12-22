@@ -1,8 +1,11 @@
 """Library-only discovery controls and the normal installed-run evaluation path."""
 from itertools import combinations_with_replacement, product
 import json
+import sys
 
 import pytest
+
+from bench import design_lint_rebuilds
 
 from ldraw_tools import lint_catalogue
 from ldraw_tools.common import DATA
@@ -150,6 +153,19 @@ def test_incomplete_pair_cannot_be_selected(tmp_path, official):
     r = lint(plan_file(tmp_path/'incomplete.json', section([poses])), official)
     assert r['validation']['checks_passed'] and not r['optimization']['recommended']
     assert all(c['status'] == 'unassessed' for c in r['candidates']) and r['candidates']
+
+
+def test_rebuilt_round_exposes_longer_run_without_writing(tmp_path, official, monkeypatch, capsys):
+    wall = [row(f'b{i}', '3005', [20*i-70, -24, 0]) for i in range(8)]
+    path = plan_file(tmp_path/'long.json', section([[row('base', '3460', [0, 0, 0])], wall]))
+    original = path.read_bytes()
+    report = tmp_path/'report.json'
+    report.write_text(json.dumps(lint(path, official)))
+    monkeypatch.setattr(sys, 'argv', ['rebuilds', str(path), str(report), '--recommended', '--iterate'])
+    design_lint_rebuilds.main()
+    output = capsys.readouterr().out
+    assert '9 to 3 parts' in output and '3 to 2 parts' in output and 'No further selection' in output
+    assert path.read_bytes() == original
 
 
 def test_no_intermediate_size_still_allows_three_member_run(tmp_path, official):

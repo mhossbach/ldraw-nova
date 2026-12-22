@@ -8,6 +8,7 @@ import numpy as np
 
 from ldraw_tools.builder import load_plan
 from ldraw_tools.common import get_parts, jsonable
+from ldraw_tools.design_lint import lint_checked
 from ldraw_tools.workflow import build_checked
 
 
@@ -24,14 +25,50 @@ def main():
     parser.add_argument('build_report', type=Path)
     parser.add_argument('--recommended', action='store_true', help='Check only the jointly selected edits')
     parser.add_argument('--family', help='Limit to one family, e.g. slope-31')
+    parser.add_argument('--iterate', action='store_true', help='Re-lint direct selections to a fixed point in memory')
     args = parser.parse_args()
+    if args.iterate and (not args.recommended or args.family):
+        parser.error('--iterate requires --recommended and no family filter')
     plan = load_plan(args.plan)
     library = get_parts()
-    original = resolved(plan, library)
     report = json.loads(args.build_report.read_bytes())
+    if args.iterate:
+        # Never replay a stale batch or infer source remappings. Start from a fresh lint.
+        round_number = 1
+        while True:
+            snapshots = []
+            _, model, checked = build_checked(plan, library, detail='summary', contacts='all',
+                                              on_connectivity=snapshots.append)
+            assert checked['checks_passed'], checked['diagnostics']
+            current = lint_checked(args.plan, model, library, plan, checked, snapshots[0])
+            chosen = [c for c in current['candidates'] if c.get('selected')]
+            if round_number == 1:
+                archived = [c for c in report.get('lint', report)['candidates'] if c.get('selected')]
+                assert edits_for(chosen) == edits_for(archived), 'Different initial selection'
+            if not chosen:
+                print('No further selection')
+                return
+            if any('source_review' in c for c in chosen):
+                print('Stopped: source remapping required')
+                return
+            print('Round', round_number, current['optimization']['parts_saved'], 'estimated')
+            plan = rebuild(plan, library, chosen, True)
+            round_number += 1
+    else:
+        candidates = (c for c in report.get('lint', report)['candidates']
+                      if not args.family or args.family == c.get('family'))
+        rebuild(plan, library, candidates, args.recommended)
+
+
+def edits_for(candidates):
+    return [(c['section'], [p['id'] for p in c['placements']], c['replacement']) for c in candidates]
+
+
+def rebuild(plan, library, candidates, recommended):
+    original = resolved(plan, library)
     groups = []
-    for c in report.get('lint', report)['candidates']:
-        if args.recommended and not c.get('selected') or args.family and args.family != c.get('family'):
+    for c in candidates:
+        if recommended and not c.get('selected'):
             continue
         if c['status'] not in ('accepted', 'conditional'):
             continue
@@ -46,7 +83,7 @@ def main():
         edits[ids[0]] = c['replacement']
         edits.update(dict.fromkeys(ids[1:]))
 
-    if args.recommended:
+    if recommended:
         assert len(groups) == 1, 'Expected one non-empty, non-overlapping selection'
     for number, edits in enumerate(groups, 1):
         trial = deepcopy(plan)
@@ -79,6 +116,9 @@ def main():
         print(f'{len(original)} to {len(after)} parts, saving {len(original)-len(after)}')
         suggestions = sum(v is not None for v in edits.values())
         print(f'Batch {number}: {suggestions} suggestions, {untouched} unchanged occurrences', flush=True)
+        if recommended:
+            assert len(after) < len(original)
+            return trial
 
 
 if __name__ == '__main__':
