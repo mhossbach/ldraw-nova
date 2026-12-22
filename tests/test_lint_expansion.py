@@ -97,6 +97,7 @@ def test_internal_and_external_seats(tmp_path, official, code, count, target):
     assert c['visual_impact'] == 'visible_seam'
     e, = c['evidence']
     assert e['internal_seats_removed'] == {'potential': 2*(count-1)}
+    assert e['caveats'].count('potential_contact') == 1
     assert len(e['seams']) == count-1
     assert e['occupied_sites_before'] == e['occupied_sites_after'] == 4
     assert report['optimization']['combined']['occupied_sites'] == 4

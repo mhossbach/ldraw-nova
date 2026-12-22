@@ -1,9 +1,6 @@
 """Assess consolidation runs and plate projections on one validated assembly."""
-from __future__ import annotations
-
 from collections import Counter, defaultdict
 from dataclasses import replace
-from importlib.metadata import version
 from itertools import product
 from pathlib import Path
 
@@ -20,15 +17,14 @@ from .connectivity import inspect_connections, placement_path
 from .document import physical_context, section_table
 from .geometry import InspectedConnectivity, components, geometry_complete, profiles
 from .lint_plan import PlanDependencies
-from .contact_index import FrameIndex
-from .lint_scene import LintSceneIndex, by_owner
+from .contact_index import FrameIndex, supports_index
+from .lint_scene import LintSceneIndex, by_owner, stud_seat
 from .lint_appearance import Visibility, slope_matches
-from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, STACK, SUPPORTED, adjacent_pairs as adjacent_pairs
+from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, STACK, SUPPORTED
 from .lint_selection import Choice, recommend
 from .validation import validate_file, validate_text
 from .workflow import build_checked, check_model
 
-RULE = RECTANGLE  # Original pair rule ID, retained for consumers of the policy study.
 CAVEATS = {
     'stack_interfaces_removed': 'Only the external sites are compared. Inspect the removed internal joints, '
                                 'horizontal seams, intended separation and assembly sequence.',
@@ -66,8 +62,7 @@ def seats(items, contacts):
         for own, peer, other, status in contacts[item.index]:
             if not complete_ports(peer):
                 return occupied, 'incomplete_peer_connectors'
-            if ({str(own.kind), str(other.kind)} != {'stud', 'stud_receptacle'} or
-                    not own.feature_id or not other.feature_id):
+            if not stud_seat(own, other) or not own.feature_id or not other.feature_id:
                 return occupied, 'unverified_mating_site'
             key = peer.index, other.feature_id
             member_site = item.index, own.feature_id
@@ -132,7 +127,7 @@ def compare_sites(old, new, paths, row):
         return 'occupied_pose_changed'
     if weaker:
         row['caveats'].append('weaker_contact_evidence')
-    if row['potential_after']:
+    if row['potential_after'] and 'potential_contact' not in row['caveats']:
         row['caveats'].append('potential_contact')
     return None
 
@@ -251,11 +246,10 @@ def trial_profiles(regular, rules):
     return {**regular, **extra} if extra else regular
 
 
-def assess(index, copies, target, regular, paths, steps, *, reference, trials=None, catalogue=None):
+def assess(index, copies, target, regular, paths, steps, *, reference, trials, catalogue):
     """Overlay every installed copy together, then report evidence per copy."""
     members = {group[0].index: tuple(o.index for o in group) for group in copies}
     changed = {i for pair in members.values() for i in pair}
-    trials = {} if trials is None else trials
     before, rows = {}, {}
     decisions = []
     for group in copies:
@@ -383,7 +377,7 @@ def lint(path, parts, *, max_candidates=None, reference=False, cantilever_index=
     plan = None
     snapshots = []
     options = dict(detail="summary", contacts="all", on_connectivity=None if reference else snapshots.append,
-                   indexed_contacts=not reference and version('pyldraw3') == '1.7.0')
+                   indexed_contacts=not reference and supports_index())
     if path.suffix.casefold() == '.json':
         plan = load_plan(path)
         _, model, checked = build_checked(plan, parts, **options)
@@ -423,7 +417,7 @@ def matched_index(baseline):
     if baseline.contacts is None:
         scene = baseline.inspection
         frames = query_frames(scene)
-        if version('pyldraw3') == '1.7.0':
+        if supports_index():
             frame_index = FrameIndex(frames)
         contacts = connection_contacts(scene, frames=frames, generic_contacts=frame_index.contacts if frame_index else None)
         edges = ((c.first_occurrence.index, c.second_occurrence.index) for c in contacts)
@@ -462,7 +456,8 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                 group_sections.add(name)
                 break
     uses = defaultdict(lambda: defaultdict(dict))
-    pair_codes, _, _, _ = lint_catalogue.catalogue()
+    catalogue_codes, _, _, _ = lint_catalogue.catalogue()
+    families = Counter()
     plates = []
     paths, steps, cache = {}, {}, {}
     for item in scene.occurrences:
@@ -471,15 +466,15 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
         paths[item.index] = indices
         steps[item.index] = rotation_steps.get(id(occ.piece), occ.source_step)
         code = occ.part_code.casefold()
-        if (code in SUPPORTED or code in pair_codes) and normalized(occ.reference) not in definitions:
+        if (code in SUPPORTED or code in catalogue_codes) and normalized(occ.reference) not in definitions:
             uses[occ.source_model.name][indices[:-1]][indices[-1]] = item
-            if FAMILY.get(code) == 'plate':
+            family = SUPPORTED.get(code, 'catalogue')
+            families[family] += 1
+            if family == 'plate':
                 plates.append(item)
     report['occurrences'] = scene.occurrence_count
-    report['eligible_occurrences'] = sum(len(members) for instances in uses.values() for members in instances.values())
+    report['eligible_occurrences'] = families.total()
     dependencies = PlanDependencies(plan) if plan else None
-    families = Counter(SUPPORTED.get(o.occurrence.part_code.casefold(), 'catalogue') for instances in uses.values()
-                       for group in instances.values() for o in group.values())
     report['optimization_coverage'] = dict(supported=report['eligible_occurrences'],
                                            unsupported=scene.occurrence_count-report['eligible_occurrences'],
                                            families=dict(sorted(families.items())))

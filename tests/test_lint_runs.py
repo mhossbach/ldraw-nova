@@ -1,6 +1,5 @@
 """Small reproductions of the tiger's surface and the competing edits on a roof."""
 from collections import Counter
-import json
 
 import pytest
 from ldraw import Model, Piece, Vector
@@ -142,9 +141,11 @@ def test_mixed_widths_and_rotated_copies(tmp_path, official):
     c, = [c for c in r['candidates'] if len(c['placements'])==3]
     assert c['replacement']['ref'] == '7835.dat' and c['replacement']['at'] == [0,0,0]
     assert c['effective_colours'] == [1,4]
-    if c['status'] != 'unassessed':
-        assert c['selected'] and c['parts_saved'] == 4 and len(c['evidence']) == 2
-        assert r['optimization']['combined']['occupied_sites'] == 8
+    if c['status'] == 'unassessed':
+        assert c['reason'] == 'incomplete_replacement_geometry_or_connectors'
+        return
+    assert c['selected'] and c['parts_saved'] == 4 and len(c['evidence']) == 2
+    assert r['optimization']['combined']['occupied_sites'] == 8
 
 
 @pytest.mark.parametrize('change', [dict(yaw=180), dict(yaw=90), dict(at=[-10,-8,0]),
@@ -193,7 +194,10 @@ def test_joint_conflict_reconsiders_alternatives(tmp_path, official, monkeypatch
 
     monkeypatch.setattr(design, 'trial_neighbourhood', conflict)
     r = design.lint(plan_file(tmp_path/'two.json', module), official)
-    if r['counts']['unassessed']:
+    missing = [c for c in r['candidates'] if c['status'] == 'unassessed']
+    assert all(c['reason'] == 'incomplete_replacement_geometry_or_connectors'
+               and c['replacement']['ref'] in ('7825.dat', '7835.dat') for c in missing)
+    if any(c['replacement']['ref'] == '7835.dat' for c in missing):
         pytest.skip('Requires the 1x4 slope shadow')
     assert r['optimization']['conflicts'] == 1
     assert r['optimization']['parts_saved'] == 5

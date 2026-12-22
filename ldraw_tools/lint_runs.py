@@ -151,10 +151,3 @@ def discover(members, regular, skipped):
                 found.append((order, run))
     for _, run in sorted(found, key=lambda entry: entry[0]):
         yield run
-
-
-def adjacent_pairs(members, regular, skipped):
-    """The original rectangular pair interface used by the policy studies."""
-    for run in discover(members, regular, skipped):
-        if run.rule == RECTANGLE and len(run.members) == 2:
-            yield *run.members, run.target

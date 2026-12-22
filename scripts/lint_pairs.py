@@ -18,8 +18,8 @@ from ldraw_tools.common import get_parts
 from ldraw_tools.lint_catalogue import TURNS, fingerprint
 from ldraw_tools.lint_runs import FAMILY
 
-# Bound the first survey to undecorated System moulds. No equivalences are
-# inferred from these catalogue labels. Joins and targets come from the mesh.
+# Names constrain the survey, not the equivalence checks. The horizontal
+# search uses measured outlines; plain stacks also require a reviewed source.
 SCOPE = {'Brick', 'Plate', 'Tile', 'Slope', 'Wedge', 'Wing', 'Bracket', 'Panel', 'Arch', 'Window'}
 LIMITS = (480, 80, 480)
 HALF_PITCH = 10  # LDU between centred origins of odd/even stud counts
@@ -346,7 +346,7 @@ def build(parts, codes):
         coverage[code] = str(g.connection_metadata.coverage)
         ports[code] = g.connections
     targets = {r['target'][0] for r in rules}
-    needs_period = targets | stack_codes
+    needs_period = targets | {r['source'] for r in vertical}
     symmetry = {v.code: period(v, ports[v.code]) for v in views if v.turn == 0
                 and v.code in needs_period and coverage[v.code] == 'complete'}
     for r in vertical:

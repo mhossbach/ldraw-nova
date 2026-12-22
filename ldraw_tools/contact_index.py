@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import replace
 from functools import cached_property
+from importlib.metadata import version
 from itertools import combinations, product
 from math import floor
 
@@ -9,6 +10,11 @@ import numpy as np
 from ldraw import inspection
 
 from .common import jsonable
+
+
+def supports_index():
+    """Only use the private reach and pair queries with the verified matcher."""
+    return version('pyldraw3') == '1.7.0'
 
 
 def feature_cells(item):

@@ -2,7 +2,6 @@
 from collections import defaultdict
 from dataclasses import replace
 from functools import cached_property
-from importlib.metadata import version
 from itertools import chain
 
 import numpy as np
@@ -10,9 +9,14 @@ import numpy as np
 from .collision import collision_pairs
 from .common import jsonable
 from .connection_adapter import query_frames
-from .contact_index import FrameIndex, StudEntryFilter, contact_order, feature_cells, paired_contacts
+from .contact_index import FrameIndex, StudEntryFilter, contact_order, feature_cells, paired_contacts, supports_index
 from .technic import managed
 from .geometry import components
+
+
+def stud_seat(a, b):
+    """Only ordinary stud/receptacle contacts count, in either endpoint order."""
+    return {str(a.kind), str(b.kind)} == {'stud', 'stud_receptacle'}
 
 
 def by_owner(contacts):
@@ -36,7 +40,7 @@ class LintSceneIndex:
         self.original = {o.index: o for o in self.scene.occurrences}
         # In this pinned matcher, winners and conflicts are resolved within each
         # occurrence pair. Keep the public full-scene path for other versions.
-        self.pair_local = (baseline.frames is not None and version('pyldraw3') == '1.7.0'
+        self.pair_local = (baseline.frames is not None and supports_index()
                            and list(self.original) == sorted(self.original))
 
     @cached_property
@@ -102,8 +106,7 @@ class LintSceneIndex:
             # A hinge or another moving interface cannot establish that two pieces
             # belong to the same fixed assembly. One ordinary stud contact suffices.
             edges = ((i, peer.index) for i in nodes for own, peer, other, _ in self.contacts[i]
-                     if peer.index in nodes and i < peer.index
-                     and {str(own.kind), str(other.kind)} == {'stud', 'stud_receptacle'})
+                     if peer.index in nodes and i < peer.index and stud_seat(own, other))
             self.section_groups[key] = {i: n for n, group in enumerate(components(nodes, edges)) for i in group}
         return self.section_groups[key]
 

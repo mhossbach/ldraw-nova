@@ -90,6 +90,7 @@ def analyse(plates, scene, contacts, paths, steps, regular, complete, selected=N
     # The isolated physics interpreter also uses the geometry functions above.
     from .collision import oriented_box
     from .common import jsonable
+    from .lint_scene import stud_seat
 
     counts, findings = Counter(), []
     result = dict(rule=RULE, outcomes=counts, findings=findings)
@@ -114,7 +115,7 @@ def analyse(plates, scene, contacts, paths, steps, regular, complete, selected=N
         if not contacts[idx]:
             counts['no_observed_seats'] += 1
             continue
-        if any({str(a.kind), str(b.kind)} != {'stud', 'stud_receptacle'} for a, _, b, _ in contacts[idx]):
+        if any(not stud_seat(a, b) for a, _, b, _ in contacts[idx]):
             counts['unsupported_contact_kind'] += 1
             continue
         sites = []

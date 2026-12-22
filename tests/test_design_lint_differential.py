@@ -106,7 +106,7 @@ def test_competing_receptacles_and_two_simultaneous_replacements(official):
 def test_unknown_matcher_uses_full_trial_and_keeps_validated_baseline(official, monkeypatch):
     path = ROOT / 'examples/building-fittings/porch/scene.plan.json'
     reference = design.lint(path, official, reference=True)
-    monkeypatch.setattr('ldraw_tools.lint_scene.version', lambda name: 'future')
+    monkeypatch.setattr('ldraw_tools.contact_index.version', lambda name: 'future')
     with patch.object(design, 'connection_contacts', wraps=connection_contacts) as full:
         assert design.lint(path, official) == reference
     # One scene per assessed proposal plus the simultaneous selection.

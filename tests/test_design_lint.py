@@ -11,8 +11,9 @@ from ldraw import Model, Piece, Vector
 
 from ldraw_tools.builder import build_plan, rotation
 from ldraw_tools.common import ROOT, jsonable
-from ldraw_tools.design_lint import adjacent_pairs, lint
+from ldraw_tools.design_lint import lint
 from ldraw_tools.geometry import profiles
+from ldraw_tools.lint_runs import discover
 
 
 def row(id, ref, at, colour=4, **options):
@@ -50,8 +51,9 @@ def test_full_edges_and_local_transform_without_library():
                               position=orient * Vector(0, 0, delta))]
         model = Model.from_pieces(pieces, name='panel.ldr')
         members = {i: SimpleNamespace(occurrence=o) for i, o in enumerate(model.iter_occurrences())}
-        return list(adjacent_pairs(members, profiles(), Counter()))
-    target = pairs(30)[0][2]
+        return list(discover(members, profiles(), Counter()))
+    run, = pairs(30)
+    target = run.target
     assert target['ref'] == '3623.dat'
     np.testing.assert_allclose(target['at'], jsonable(orient * Vector(0, 0, 20)))
     np.testing.assert_allclose(np.abs(np.array(target['matrix'])[:, 0]), [0, 1, 0])
@@ -169,7 +171,7 @@ def test_mpd_lines_report_and_cli_read_only(tmp_path, official, monkeypatch):
     for destination in [assembly, link]:
         run = subprocess.run([*cmd, '--report', str(destination)], cwd=ROOT, capture_output=True)
         assert run.returncode == 2 and assembly.read_bytes() == text.encode()
-    assert lint(assembly, official) == lint(assembly, official)
+    assert jsonable(lint(assembly, official)) == report
 
 
 def test_second_copy_has_unexplained_material_overlap(tmp_path, official):
