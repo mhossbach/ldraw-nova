@@ -12,12 +12,12 @@ If the hold reports movement, open each reported `xray/hold-failure-*/mosaic.png
 
 ## Review lint suggestions
 
-Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The merge rule covers adjacent pairs of plain rectangular bricks, plates and tiles. `design.cantilever` reports direct plate projections separately. The linter locates observations, not defects. You decide whether an edit, a test or neither is warranted.
+After structural changes and before finalizing, read the build summary. Lint considers runs of two to four plain bricks, plates, tiles or compatible slopes. `design.cantilever` reports plate projections separately. You decide whether an edit, a test or neither is warranted.
 
-- `accepted` means a pair met the merge rule's checks, not that the edit is desirable. Evaluate both `accepted` and `conditional` suggestions in the installed model. For conditional suggestions, inspect the connector or collision caveats for each affected copy. Apply worthwhile changes to the plan or generator, rebuild, and rerun review on the edited construction.
-- Keep module anchors. When a finding includes `source_review`, preserve the named seats, review the suggested target paths and selectors, and compare the affected placements after rebuilding.
-- Keep a pair when merging it would harm appearance, strength, assembly sequence or function. In working notes outside the review bundle, identify the placements and give the reason, for example “keep the two roof tiles so the hatch lifts off.” A finished model can retain lint findings.
-- Check `lint.coverage` and `skipped_adjacencies`. Use `build --report FILE` for every candidate, its reason and per-copy evidence. Standalone `lint PLAN` also provides these details. Both assess all eligible candidates by default.
+1. In `build PLAN --report FILE`, `lint.optimization.recommended` lists one-based candidate numbers checked together at the proposed poses. Savings are estimates for this disjoint selection. Never sum overlapping alternatives. Check connector, optimization and assessment coverage separately.
+2. `accepted` means the geometric checks passed, not approval to edit. Review per-copy caveats on `conditional` candidates. Compare `visible_seam` and `unknown` with renders. Even `low_risk` is approximate. Keep intentional joints, patterns, strength, assembly order and function.
+3. For `source_review`, retain named anchors and seats, remap dependent paths and selectors, and verify poses after rebuilding. Apply chosen edits in the generator or plan. Compare renders and rerun lint and interference checks.
+4. Record retained placements and reasons outside the review bundle. A finished model can retain findings.
 
 ## Review cantilever warnings
 

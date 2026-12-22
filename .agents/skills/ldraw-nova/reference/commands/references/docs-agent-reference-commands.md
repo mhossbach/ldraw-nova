@@ -293,7 +293,7 @@ Add the licence comment and AI keywords to a built MPD and check its delivery me
 
 ### `lint`
 
-Review rectangular merges and cantilever geometry
+Review rectangular and slope runs, estimated savings, seams and plate projections
 
 - `FILE`: Nova plan, MPD or LDR to inspect read-only
 - `--max-candidates`: Limit assessed proposals (default: all)

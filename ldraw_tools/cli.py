@@ -395,7 +395,7 @@ def parser():
     c = commands.add_parser("finalize", help="Add the licence comment and AI keywords to a built MPD and check its delivery metadata")
     c.add_argument("model", help="Built MPD named after the model, ai-<model-name>.mpd (e.g. ai-ford-mustang.mpd); finalized in place unless --output is given")
     c.add_argument("--output", help="Write the finalized MPD here instead")
-    c = commands.add_parser("lint", help="Review rectangular merges and cantilever geometry")
+    c = commands.add_parser("lint", help="Review rectangular and slope runs, estimated savings, seams and plate projections")
     c.add_argument("file", help="Nova plan, MPD or LDR to inspect read-only")
     c.add_argument("--max-candidates", type=positive, help="Limit assessed proposals (default: all)")
     selection = c.add_mutually_exclusive_group()

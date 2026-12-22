@@ -4,11 +4,11 @@ For the normal modeling loop, follow [AGENTS.md](../../../AGENTS.md). Use `build
 
 ## Design lint
 
-Every successful `ldraw-agent build` reports advisory design lint alongside its validation results. The summary gives counts and at most one example of each suggestion status. Use `build PLAN --report FILE` for the full `lint.candidates` list, including exact placements, transforms and per-copy evidence. `--quiet` retains counts and coverage. `--no-lint` disables the advisory stage for benchmarking or debugging.
+Every successful `ldraw-agent build` reports advisory design lint alongside its validation results. The summary gives estimated savings, up to five groups, plate outcomes and at most one example per suggestion status. Use `build PLAN --report FILE` for the full `lint.candidates` list, including exact placements, transforms and per-copy evidence. `--quiet` retains counts, coverage and estimated savings. `--no-lint` disables the advisory stage for benchmarking or debugging.
 
 Build lint reuses the validated geometry and matched contacts. Above 500 placements, default validation skips matching. If a merge candidate or reviewed plate needs it, lint matches that same geometry once for its own analysis. Validation's coverage and verdict still describe the original build checks. Explicit `--contacts none` leaves candidates needing that evidence unassessed. Read `lint.coverage` for the contact source, the number of placements with incomplete connector metadata, and whether analysis was partial or unavailable. The build remains successful if the advisory stage encounters an error.
 
-Both commands assess all eligible candidates by default. Standalone `--max-candidates N` sets an explicit limit and reports any remaining candidates as unassessed. A finished design may retain suggestions for intentional seams, strength, assembly order or function.
+Both commands assess all eligible runs by default. Standalone `--max-candidates N` limits consolidation trials, not plate screening. Additional runs needing a trial remain `unassessed`. A finished design may retain suggestions for intentional seams, strength, assembly order or function.
 
 ### Cantilever screening
 
@@ -36,9 +36,15 @@ The probe prints a record path. Preserve it with the report. `--cantilever-revie
 
 Changing the case, loads, fixture, limits or rationale requires another probe. Identical requests reuse their record. Prior version 2 records can still be checked; new runs use version 3. A record does not suppress validation or replace whole-model review. [Assumptions and illustrated results](../../../bench/design-lint/cantilever.md)
 
-### Rectangular merges
+### Consolidation runs
 
-Run `./ldraw-agent lint MODEL.plan.json` or `./ldraw-agent lint MODEL.mpd` for JSON suggestions about adjacent plain bricks, plates and tiles. Standalone LDR files are supported. Each candidate identifies both source placements, their section-local replacement and the installed copies it affects.
+Run `./ldraw-agent lint MODEL.plan.json`, `lint MODEL.mpd` or `lint MODEL.ldr` for the same report directly. `design.merge-rectangular` considers straight runs of two to four plain bricks, plates or tiles. `design.merge-slope` widens aligned 18°, 31°, 33°, 45° and 65° slopes and the reviewed curved pair 11477/15068. A shared inclination alone does not establish a match. Decorated moulds and unsupported sizes are excluded. Mixed reports use `rule: design.merge-runs`. Read each candidate's `rule` and `family` and the counts in `rules`.
+
+- `optimization.recommended` lists one-based candidate numbers, not plate occurrence indices. Look up `number` or filter `candidates` on `selected`. Only these disjoint edits count toward `parts_saved`, `resulting_parts` and `percent_saved`. Estimated savings per edit are `(len(placements) − 1) × affected_copies`. Selection prioritizes apparently concealed seams, accepted savings, total savings and fewer source changes. Intersecting rows compete in priority order; this is not a global optimum or a design decision.
+- `optimization.combined` compares occupied connections and collision envelopes at the selected poses. Conflicts appear in `combined_conflict`; other options name overlapping selections in `alternative_to`. A checked selection can include conditional edits. It does not rebuild the source or establish strength. Changing the selection requires a fresh review.
+- Inspect `visual_impact` and each copy's `seams`. An unobstructed sample ray yields `visible_seam`. Blocked samples give `low_risk` only with opaque rectangular blockers, otherwise `unknown`. Visibility is approximate. Preserve intentional seams even on accepted edits. An incompatible surface excludes a replacement.
+- Check `connector_coverage` for the original assembly, `optimization_coverage` for supported occurrences by family and `assessment_coverage` for discovered, geometrically evaluated and decided proposals. Early rejections count as decisions. See `skipped_adjacencies` for adjacent pairs with no reviewed target.
+- If choosing a direct edit, replace the first entry in `placements` with `replacement` and remove **all** remaining members of the run. Coordinates are local to the section. Rebuild and compare renders. For `source_review`, preserve the original bindings.
 
 | Status | How to use it |
 |---|---|
@@ -47,7 +53,7 @@ Run `./ldraw-agent lint MODEL.plan.json` or `./ldraw-agent lint MODEL.mpd` for J
 | `rejected` | The proposal crosses an observed construction boundary, changes engagements or introduces a measured body collision. Read `reason`. |
 | `unassessed` | The available evidence or assessment budget prevented a decision. |
 
-Keep named module `attach` mounts when editing their contents. Lint checks the resolved geometry in every installed copy. If a member uses `on` or `under`, or another placement seats on either member, read the conditional finding’s `source_review`. Its `geometry_status` describes the physical comparison. The replacement pose is a target for the authored seat. For dependents, inspect the proposed target ID or nested path and face-relative selector or stud offset. A null selector needs manual resolution. Preserve the bindings and compare dependent poses and orientations after rebuilding, especially when roll is automatic. Generated members, mirrors, snaps, flex routes and declared structural or mechanism constraints can limit source coverage.
+Keep named module `attach` mounts when editing their contents. Lint checks the resolved geometry in every installed copy. If a member uses `on` or `under`, or another placement seats on any member, read the conditional finding’s `source_review`. Its `geometry_status` describes the geometric comparison. The replacement pose is a target for the authored seat. For dependents, inspect the proposed target ID or nested path and face-relative selector or stud offset. A null selector needs manual resolution. Preserve the bindings and compare dependent poses and orientations after rebuilding, especially when roll is automatic. Generated members, mirrors, snaps, flex routes and declared structural or mechanism constraints can limit source coverage.
 
 Both suggestion statuses include an `action`. Occupied sites identify the stationary peer and report the two connector endpoints before and after the edit, in world coordinates. For a collision comparison, `before` lists the original witnesses against that installed neighbour and `after` gives Nova’s replacement witness. Part–colour availability remains unknown. The constructor chooses the design and validates any edited model. Inspect `validation`, `counts` and `budget_exhausted`, or save the JSON with `--report NEW_FILE`. [Policy, examples and measured limitations](../../../bench/design-lint/design-lint-revised.md)
 

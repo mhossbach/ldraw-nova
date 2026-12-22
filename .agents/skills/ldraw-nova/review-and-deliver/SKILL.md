@@ -30,11 +30,12 @@ Look at the model, check it physically with MuJoCo, then finalize and hand over 
 
 ## Review lint suggestions
 
-Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The merge rule covers adjacent pairs of plain rectangular bricks, plates and tiles. Plate projections are separate. `accepted` means the merge met the rule's checks, not that the edit is desirable.
+Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. Consolidation covers runs of two to four plain bricks, plates, tiles or compatible slopes. Plate projections are separate. `accepted` means the merge met the rule's checks, not that the edit is desirable.
 
-- Evaluate both `accepted` and `conditional` suggestions in the installed model. For conditional suggestions, inspect the connector or collision caveats for each affected copy. Apply worthwhile changes to the plan or generator, rebuild, and rerun review on the edited construction.
+- Read `lint.optimization.recommended` in `build PLAN --report FILE` as one-based candidate numbers. These disjoint runs were checked together at proposed poses. Never sum overlapping savings. Check connector, optimization and assessment coverage separately.
+- Inspect `accepted` and `conditional` runs and each copy's caveats. Compare `visible_seam` and `unknown` with renders. Even `low_risk` is approximate. Preserve deliberate seams. Apply chosen changes to the plan or generator, rebuild, compare renders and rerun review.
 - Keep module anchors. When a finding includes `source_review`, preserve the named seats, review the suggested target paths and selectors, and compare the affected placements after rebuilding.
-- Keep a pair when merging it would harm appearance, strength, assembly sequence or function. In working notes outside the review bundle, identify the placements and give the reason, for example “keep the two roof tiles so the hatch lifts off.” A finished model can retain lint findings.
+- Keep a run when merging it would harm appearance, strength, assembly sequence or function. In working notes outside the review bundle, identify the placements and give the reason, for example “keep the two roof tiles so the hatch lifts off.” A finished model can retain lint findings.
 - Check `lint.coverage` and `skipped_adjacencies`. Use `build --report FILE` for every candidate, its reason and per-copy evidence. Standalone `lint PLAN` also provides these details. Both assess all eligible candidates by default.
 
 ## Review cantilever warnings

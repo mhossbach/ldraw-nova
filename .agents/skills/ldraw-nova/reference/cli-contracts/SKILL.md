@@ -30,7 +30,7 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 - A failed build keeps the previous MPD and writes `NAME.draft.mpd` when the plan produced a model.
 - Stdout is a few kilobytes: `checks_passed`, errors with placement paths (and `separation`, `gap` or schema `pointer` + `example`), warnings grouped by code, geometry counts including appearance checks, and `next`. `--report` saves the full report including the per-placement `source_map` and connector `seats`.
 
-- Successful builds include advisory design lint. `--quiet` keeps counts and coverage; `--report FILE` includes every `lint.candidates` entry and its evidence. Check `lint.coverage`: incomplete or unavailable analysis does not change validation or the written MPD. `--no-lint` skips this stage.
+- Successful builds include advisory design lint. `--quiet` keeps estimated savings, counts and coverage; `--report FILE` includes every `lint.candidates` entry and its evidence. Check `lint.coverage`: incomplete or unavailable analysis does not change validation or the written MPD. `--no-lint` skips this stage.
 
 ## Inspect design lint
 
@@ -38,9 +38,9 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 
 An [optional probe](references/docs-agent-reference-cli.md#cantilever-screening) requires explicit `--mounts` and `--case` (`press`, `handling`, `both` or `final`). `lint FILE --cantilever-review RECORD` checks one saved review. `review_match: current` verifies geometry, not intended use. Preserve an applicable `review.status: reviewed_and_accepted`. Simulation results (`within_limits`, `limits_exceeded`, `inconclusive`) are evidence, not a design decision.
 
-`lint FILE` reads a plan, MPD or LDR without modifying it. It prints JSON and optionally writes `--report NEW_FILE` without overwriting an existing file. Both commands assess all eligible pairs by default. Standalone `--max-candidates N` leaves any remaining pairs `unassessed`.
+`lint FILE` reads a plan, MPD or LDR without modifying it. It prints JSON and optionally writes `--report NEW_FILE` without overwriting an existing file. Both commands assess all eligible runs by default. Standalone `--max-candidates N` leaves remaining trials `unassessed`, without limiting plate screening. `optimization.recommended` lists one-based candidate numbers of disjoint rectangular or slope runs (2–4 placements) checked together. `parts_saved` estimates the selected batch only. Inspect `visual_impact`, `source_review`, `connector_coverage`, `optimization_coverage` and `assessment_coverage`.
 
-[Review `accepted` and `conditional` suggestions](../../review-and-deliver/SKILL.md#review-lint-suggestions), including per-copy caveats. Check the reasons for `rejected` and `unassessed` candidates. Exit 0 means validation passed, not that every pair was assessed or should be merged. Inspect `validation`, `counts` and `budget_exhausted`.
+[Review `accepted` and `conditional` suggestions](../../review-and-deliver/SKILL.md#review-lint-suggestions), including per-copy caveats. Check the reasons for `rejected` and `unassessed` candidates. Exit 0 means validation passed, not that every run was assessed or should be merged. Exit 1 indicates validation failure; 2 indicates an input error. Inspect `validation`, `counts` and `budget_exhausted`.
 
 ## Review a model
 

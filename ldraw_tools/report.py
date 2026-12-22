@@ -84,6 +84,18 @@ def lint_summary(lint, *, quiet=False):
     out['counts'] = lint['counts']
     if 'cantilever' in lint:
         out['cantilever_outcomes'] = lint['cantilever']['outcomes']
+    if 'optimization' in lint:
+        plan = lint['optimization']
+        out['optimization'] = {key: plan[key] for key in
+                               ('original_parts', 'parts_saved', 'resulting_parts', 'percent_saved', 'visual_review')}
+        out['optimization']['edits'] = len(plan['recommended'])
+        out['optimization_coverage'] = {key: lint['optimization_coverage'][key]
+                                        for key in ('supported', 'unsupported')}
+        if not quiet:
+            out['optimization'].update(groups=plan['groups'][:5], caveats=plan['caveats'],
+                                       combined=plan['combined'], conflicts=plan['conflicts'])
+            out['assessment_coverage'] = lint['assessment_coverage']
+            out['rules'] = lint['rules']
     if quiet:
         return out
     out['skipped_adjacencies'] = lint['skipped_adjacencies']
@@ -91,15 +103,17 @@ def lint_summary(lint, *, quiet=False):
         out['unassessed_reasons'] = dict(Counter(c['reason'] for c in lint['candidates'] if c['status'] == 'unassessed'))
     examples = []
     for status in ('accepted', 'conditional'):
-        candidate = next((c for c in lint['candidates'] if c['status'] == status), None)
+        matches = [c for c in lint['candidates'] if c['status'] == status]
+        candidate = max(matches, key=lambda c: (c.get('selected', False), c.get('parts_saved', 0)), default=None)
         if candidate:
             examples.append(dict(status=status, section=candidate['section'],
                                  merge=[p['id'] for p in candidate['placements']],
-                                 replacement=candidate['replacement']['ref'], caveats=candidate['caveats']))
+                                 replacement=candidate['replacement']['ref'], caveats=candidate['caveats'],
+                                 visual_impact=candidate.get('visual_impact'), selected=candidate.get('selected')))
     if examples:
         out['examples'] = examples
     if examples or out.get('cantilever_outcomes', {}).get('projection') or lint['coverage']['status'] != 'complete':
-        out['details'] = 'Use build --report FILE or lint PLAN for placements, observations and evidence.'
+        out['details'] = 'Use build --report FILE or lint PLAN to inspect selected runs, seams and plate observations.'
     return out
 
 
