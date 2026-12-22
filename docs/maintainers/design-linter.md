@@ -1,8 +1,10 @@
-# Design lint for LDraw Nova
+# Design lint for LDraw Nova: merge proposal and history
 
-## Development checkpoint
+For the implemented rules, current checks and runnable examples, see the [technical review](design-lint-review.md). The original proposal below includes unimplemented options, suppression designs and earlier policies. It is not the CLI specification.
 
-Successful builds run read-only design lint automatically. The standalone command accepts plans, MPDs and LDRs. Its single rule compares pairs of plain rectangular bricks, plates or tiles in the same section and step. On the seven-model corpus it offered 113 well-supported and 339 conditional suggestions and rejected 37 pairs. The current CLI contract defines the four outcomes, including `unassessed` when evidence or budget runs out. The original proposal below predates the implemented connector and support policies. [CLI contract](../agent/reference/cli.md#design-lint) · [Evaluation and reproduction](../../bench/design-lint/design-lint-revised.md)
+## Merge development checkpoint
+
+Successful builds run read-only design lint automatically. The standalone command accepts plans, MPDs and LDRs. The merge rule compares pairs of plain rectangular bricks, plates or tiles in the same section and step. The [cantilever screen](cantilever.md) reports geometric warnings separately, with an [opt-in MuJoCo experiment and illustrated evaluation](../../bench/design-lint/cantilever.md). On the seven-model corpus it offered 113 well-supported and 339 conditional suggestions and rejected 37 pairs. The current CLI contract defines the four outcomes, including `unassessed` when evidence or budget runs out. The original proposal below predates the implemented connector and support policies. [CLI contract](../agent/reference/cli.md#design-lint) · [Evaluation and reproduction](../../bench/design-lint/design-lint-revised.md)
 
 | Remaining development question | Known limitation and next step |
 |---|---|

@@ -31,7 +31,7 @@ Model generation is validated by its own review artifacts and the benchmark, not
 
 ### Design lint
 
-See the [design notes](design-linter.md) and [benchmark results and reproduction steps](../../bench/design-lint/design-lint-revised.md). Run `tests/test_design_lint.py` and `tests/test_design_lint_differential.py` to check the build integration and compare the indexed matcher with full-scene analysis.
+Start with the [technical review and reproduction guide](design-lint-review.md). It links the [merge evaluation](../../bench/design-lint/design-lint-revised.md), [cantilever controls](../../bench/design-lint/cantilever.md), [Nomadic case study](../../bench/design-lint/nomadic.md) and [research notes](design-lint-research.md). The [original merge proposal](design-linter.md) is historical; the [CLI contract](../agent/reference/cli.md#design-lint) describes the shipping interface.
 
 ### Technic data
 
