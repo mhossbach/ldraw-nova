@@ -31,7 +31,7 @@ Model generation is validated by its own review artifacts and the benchmark, not
 
 ### Design lint
 
-Start with the [integrated optimizer and plate-screen review](design-lint-review.md). See the [separate shadow-data investigation](design-lint-connectors.md) before adopting new connectors. Reference evidence: [frozen rectangular pairs](../../bench/design-lint/design-lint-revised.md), [cantilever controls](../../bench/design-lint/cantilever.md), [Nomadic case study](../../bench/design-lint/nomadic.md) and [research notes](design-lint-research.md). The [original merge proposal](design-linter.md) is historical; the [CLI contract](../agent/reference/cli.md#design-lint) describes the shipping interface.
+Start with the [integrated optimizer and plate-screen review](design-lint-review.md) and [illustrated offline pair discovery study](../../bench/design-lint/pairs.md). See the [separate shadow-data investigation](design-lint-connectors.md) before adopting new connectors. Reference evidence: [frozen rectangular pairs](../../bench/design-lint/design-lint-revised.md), [cantilever controls](../../bench/design-lint/cantilever.md), [Nomadic case study](../../bench/design-lint/nomadic.md) and [research notes](design-lint-research.md). The [original merge proposal](design-linter.md) is historical; the [CLI contract](../agent/reference/cli.md#design-lint) describes the shipping interface.
 
 ### Technic data
 

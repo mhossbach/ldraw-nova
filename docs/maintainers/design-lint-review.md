@@ -8,7 +8,7 @@
 
 | Owner | What it does | What it does not establish |
 |---|---|---|
-| [Design lint](../../ldraw_tools/design_lint.py) | Compares rectangular and slope runs, selects a disjoint batch and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
+| [Design lint](../../ldraw_tools/design_lint.py) | Compares reviewed runs and sampled catalogue pairs, selects a disjoint batch and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
 | [Nova framework](../../ldraw_tools/cantilever_fixture.py) | Provides matched contacts, occurrence paths, box proxies, fixture-relative return paths, local extraction and [review identity](../../ldraw_tools/cantilever_review.py). | Which part is held or whether a graph path is strong enough. |
 | [Optional MuJoCo probe](../../ldraw_tools/cantilever_probe.py) | Applies specified loads to a chosen fixture; reports motion, rotation, separation, release and comparisons with supplied limits. | Actual clutch force, safe handling or physical acceptance. The normal rigid-link gravity hold is a different test. |
 | [Agent](../agent/cards/review.md#review-cantilever-warnings) | Checks intent, assembly access and use. Chooses whether to investigate, the case, backing, force and tolerances, whether a physical test is needed, and whether to keep the construction. | A finding count is not a quality target. A decoration or temporary projection can be kept without a simulation. |
@@ -19,12 +19,14 @@
 
 ### Consolidation
 
-1. [Run discovery](../../ldraw_tools/lint_runs.py) groups section-local rows and enumerates contiguous windows of two to four reviewed plain bricks, plates, tiles, five straight slope families and the 11477/15068 curved family. The historical pair iterator filters the same discovery, not a second algorithm.
+1. [Run discovery](../../ldraw_tools/lint_runs.py) groups section-local rows and enumerates contiguous windows of two to four reviewed plain bricks, plates, tiles, five straight slope families and the 11477/15068 curved family. The historical pair iterator filters the same discovery, not a second algorithm. [Catalogue lookup](../../ldraw_tools/lint_catalogue.py) adds previously uncovered source pairs by relative pose. The [offline generator](../../scripts/lint_pairs.py) is not a runtime dependency.
 2. Check authorship, step, colour, dependencies, occupied sites, endpoint poses and collision evidence across every installed copy. [Appearance checks](../../ldraw_tools/lint_appearance.py) compare admitted exterior profiles and studs, then sample visibility of removed seams. `low_risk` is visual, not mechanical. A visible seam can be deliberate.
 3. [Selection](../../ldraw_tools/lint_selection.py) chooses disjoint edits by weighted interval scheduling within rows and priority across intersecting rows. The joint check compares simultaneous replacements, including contacts between new parts. Conflicts remove a lower-priority candidate and trigger reselection. Neither a global optimum nor a source rebuild is implied.
 4. `accepted` means the scoped geometric checks passed; `conditional` requires additional review. **Both** can be selected. `optimization.recommended` lists one-based candidate numbers, not occurrence indices. For each selection, estimated savings are `(member count − 1) × installed copies`. Do not total overlapping proposals. The agent decides whether to preserve seams, module boundaries, strength, assembly sequence and function. Rebuild and inspect any chosen edits.
 
-[Seven-model comparison and reproduction](../../bench/design-lint/integration.md): **1,052 alternatives** (225 accepted, 723 conditional, 99 rejected, five unassessed). The 171 disjoint selections estimate **328 fewer installed parts**, of which **240** come from 134 conditional edits. The five unassessed proposals are wider Boombox slopes. The [frozen rectangular ledger](../../bench/design-lint/design-lint-revised.md) reproduced byte-for-byte (489 pairs: 113 accepted, 339 conditional, 37 rejected). The [runtime and memory comparison](../../bench/design-lint/integration.md#runtime-and-peak-memory) uses the same shadows for both parent implementations and the integration.
+[Current seven-model comparison, illustrated controls and regeneration](../../bench/design-lint/pairs.md): **1,234 alternatives**, 185 disjoint selections, an estimated **342 fewer parts** including 254 conditional savings. The additional 14 selected pairs all need review. Compare the installed sites even when the catalogue layouts match, and inspect recesses, underside detail and future use of unoccupied connectors. Lint never chains edits. A separate benchmark rebuilds direct selections in memory before looking again.
+
+[Pre-catalogue baseline](../../bench/design-lint/integration.md): **1,052 alternatives** (225 accepted, 723 conditional, 99 rejected, five unassessed). The 171 disjoint selections estimate **328 fewer installed parts**, of which **240** come from 134 conditional edits. The five unassessed proposals are wider Boombox slopes. The [frozen rectangular ledger](../../bench/design-lint/design-lint-revised.md) reproduced byte-for-byte (489 pairs: 113 accepted, 339 conditional, 37 rejected). The [runtime and memory comparison](../../bench/design-lint/integration.md#runtime-and-peak-memory) uses the same shadows for both parent implementations and the integration.
 
 <details><summary>Illustrated pair controls from the frozen ledger</summary>
 
@@ -54,8 +56,8 @@ The builder reported inadequate support under two original tan 2×4 plates at pr
 | Farthest later seat beyond preceding hull (LDU) | 50 / 30 | 0 / 10 | 0 / 10 |
 | All plate findings (all temporary) | 4 | 5 | 8 |
 | Plates withheld near incomplete evidence | 24 | 22 | 21 |
-| Consolidation alternatives / unassessed | 24 / 5 | 15 / 5 | 14 / 5 |
-| Estimated parts saved / conditional portion | 13 / 11 | 4 / 2 | 4 / 2 |
+| Consolidation alternatives / unassessed, including catalogue | 57 / 9 | 19 / 8 | 18 / 8 |
+| Estimated parts saved / conditional portion | 27 / 25 | 4 / 2 | 4 / 2 |
 
 ![Nomadic attachment rows and later seat positions](../../bench/design-lint/nomadic-steps.webp)
 
@@ -98,7 +100,7 @@ Expected: `60.0 current reviewed_and_accepted`. The measured projection remains 
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
-.venv/bin/python -m pytest -q -rs tests/test_design_lint.py tests/test_lint_runs.py \
+.venv/bin/python -m pytest -q -rs tests/test_design_lint.py tests/test_lint_runs.py tests/test_lint_catalogue.py \
   tests/test_cantilever.py tests/test_cantilever_boundary.py tests/test_cli_reference.py \
   tests/test_report.py tests/test_validation.py tests/test_mujoco_review.py tests/test_review.py \
   tests/test_bench.py::test_entry_document_required_reading_stays_under_budget
