@@ -1,17 +1,38 @@
-# Nova design lint: technical review
+# Nova design lint: integrated technical review for Carlos
 
-**The linter identifies situations worth investigating. It does not decide whether a construction is acceptable.** Both rules are read-only and advisory. They use the same validated occurrences and full connector snapshot. Neither alters validation, edits the model or starts a simulation.
+**The linter identifies situations worth investigating. It does not decide whether a construction is acceptable.** Consolidation and plate screening share the original validated assembly. Neither edits the model, changes validation nor starts a simulation.
+
+`integration/design-lint-optimizer` starts at `081ca623`. It incorporates [Carlos's optimizer from anteloc/ldraw-nova](https://github.com/anteloc/ldraw-nova/commit/9a0887a8e16b59989c573203d8927b452d9bdd58) via `79fcda43`, preserving the original Git attribution. `3df420b8` distinguishes conditional savings in build summaries and tests mixed runs. The [shadow investigation](design-lint-connectors.md) is separate: **`5c4ddd22` is not included**.
 
 ## Responsibilities
 
 | Owner | What it does | What it does not establish |
 |---|---|---|
-| [Design lint](../../ldraw_tools/design_lint.py) | Locates possible rectangular consolidations and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
+| [Design lint](../../ldraw_tools/design_lint.py) | Compares rectangular and slope runs, selects a disjoint batch and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
 | [Nova framework](../../ldraw_tools/cantilever_fixture.py) | Provides matched contacts, occurrence paths, box proxies, fixture-relative return paths, local extraction and [review identity](../../ldraw_tools/cantilever_review.py). | Which part is held or whether a graph path is strong enough. |
 | [Optional MuJoCo probe](../../ldraw_tools/cantilever_probe.py) | Applies specified loads to a chosen fixture; reports motion, rotation, separation, release and comparisons with supplied limits. | Actual clutch force, safe handling or physical acceptance. The normal rigid-link gravity hold is a different test. |
 | [Agent](../agent/cards/review.md#review-cantilever-warnings) | Checks intent, assembly access and use. Chooses whether to investigate, the case, backing, force and tolerances, whether a physical test is needed, and whether to keep the construction. | A finding count is not a quality target. A decoration or temporary projection can be kept without a simulation. |
 
-## What changed and why
+## One assembly, two independent analyses
+
+`lint_checked` passes the successful validation snapshot to `evaluate_rules`. The rules share installed occurrences, section paths, local steps and contacts. When automatic build validation skipped matching, the first rule needing it completes the index once. Explicit `--contacts none` withholds contact-dependent assessments. A consolidation budget does not limit plate screening. Trial poses never replace the original scene.
+
+### Consolidation
+
+1. [Run discovery](../../ldraw_tools/lint_runs.py) groups section-local rows and enumerates contiguous windows of two to four reviewed plain bricks, plates, tiles, five straight slope families and the 11477/15068 curved family. The historical pair iterator filters the same discovery, not a second algorithm.
+2. Check authorship, step, colour, dependencies, occupied sites, endpoint poses and collision evidence across every installed copy. [Appearance checks](../../ldraw_tools/lint_appearance.py) compare admitted exterior profiles and studs, then sample visibility of removed seams. `low_risk` is visual, not mechanical. A visible seam can be deliberate.
+3. [Selection](../../ldraw_tools/lint_selection.py) chooses disjoint edits by weighted interval scheduling within rows and priority across intersecting rows. The joint check compares simultaneous replacements, including contacts between new parts. Conflicts remove a lower-priority candidate and trigger reselection. Neither a global optimum nor a source rebuild is implied.
+4. `accepted` means the scoped geometric checks passed; `conditional` requires additional review. **Both** can be selected. `optimization.recommended` lists one-based candidate numbers, not occurrence indices. For each selection, estimated savings are `(member count − 1) × installed copies`. Do not total overlapping proposals. The agent decides whether to preserve seams, module boundaries, strength, assembly sequence and function. Rebuild and inspect any chosen edits.
+
+[Seven-model comparison and reproduction](../../bench/design-lint/integration.md): **1,052 alternatives** (225 accepted, 723 conditional, 99 rejected, five unassessed). The 171 disjoint selections estimate **328 fewer installed parts**, of which **240** come from 134 conditional edits. The five unassessed proposals are wider Boombox slopes. The [frozen rectangular ledger](../../bench/design-lint/design-lint-revised.md) reproduced byte-for-byte (489 pairs: 113 accepted, 339 conditional, 37 rejected). The [runtime and memory comparison](../../bench/design-lint/integration.md#runtime-and-peak-memory) uses the same shadows for both parent implementations and the integration.
+
+<details><summary>Illustrated pair controls from the frozen ledger</summary>
+
+![Support and separation examples](../../bench/design-lint/design-lint-policy-support.webp)
+
+</details>
+
+### Plate screening and optional investigation
 
 **Plate geometry retained and simplified.** Map actual matched seats on both faces into the plate frame. At each direct contact change, take the convex hull of nominal pitch cells. Report occupied connectors, face and grade counts, edge confinement, rows, area outside the hull, maximum projection, empty strips and later seat centres outside the previous hull. One occurrence with any positive projection yields one finding. Section steps are local and same-step placements unordered. Completion adds cross-section contacts. Check coverage before interpreting silence. [Algorithm and units](cantilever.md) · [CLI contract](../agent/reference/cli.md#design-lint)
 
@@ -21,13 +42,7 @@
 
 **Preserved reviews:** `--cantilever-review RECORD` checks the connected geometry and step evidence and displays a matching review separately, without suppressing or changing findings. Version 2 records hashed the former presentation, so its reconstruction is confined to explicit compatibility checks. New version 3 records include the selected case, mounts, loads, limits, solver settings and rationale in the cache key. A geometry match is not consent to reuse a different load. `within_limits` and `limits_exceeded` describe the experiment only. Acceptance requires explicit agent authorization; potential seats remain inconclusive.
 
-**Consolidation unchanged in scope.** The existing rule checks colour binding, section and step boundaries, dependencies, peer sites, endpoint poses and collisions across installed copies. `accepted` means the proposal met those checks, not that the seam should disappear. No new replacement rule was added. The [seven-model ledger](../../bench/design-lint/design-lint-revised.md) reproduced byte-for-byte: 489 alternatives, 113 accepted, 339 conditional and 37 rejected. Pickup #24 preserves 32 confirmed sites. Porch #4 would join independent groups despite preserving eight sites.
-
-<details><summary>Illustrated merge comparisons</summary>
-
-![Support and separation examples](../../bench/design-lint/design-lint-policy-support.webp)
-
-</details>
+The whole-model `review` cache is distinct. Carlos's `workflow.shadow_fingerprint` includes nested `.dat` paths, sizes and modification times (or archive content hashes). It invalidates cached reviews on ordinary subpart changes but cannot detect directory edits preserving both size and timestamp.
 
 ## SS Nomadic: physical observation versus digital evidence
 
@@ -37,7 +52,10 @@ The builder reported inadequate support under two original tan 2×4 plates at pr
 |---|---:|---:|---:|
 | Maximum projection at installation (LDU) | 60 / 40 | 0 / 20 | 0 / 20 |
 | Farthest later seat beyond preceding hull (LDU) | 50 / 30 | 0 / 10 | 0 / 10 |
-| All plate findings, including temporary projections | 4 | 5 | 8 |
+| All plate findings (all temporary) | 4 | 5 | 8 |
+| Plates withheld near incomplete evidence | 24 | 22 | 21 |
+| Consolidation alternatives / unassessed | 24 / 5 | 15 / 5 | 14 / 5 |
+| Estimated parts saved / conditional portion | 13 / 11 | 4 / 2 | 4 / 2 |
 
 ![Nomadic attachment rows and later seat positions](../../bench/design-lint/nomadic-steps.webp)
 
@@ -55,7 +73,9 @@ out=$(mktemp -d)
 import gzip, json, sys
 from pathlib import Path
 out = Path(sys.argv[1])
-print(json.loads((out/'porch.json').read_text())['counts'])  # 6 accepted, 4 rejected
+porch = json.loads((out/'porch.json').read_text())
+print(porch['counts'])  # 10 accepted, 4 rejected
+print(porch['optimization']['recommended'], porch['optimization']['parts_saved'])  # [11, 13] 4
 cases = json.load(gzip.open('bench/design-lint/cantilever-evidence.json.gz'))
 (out/'end.json').write_text(json.dumps(cases['end']['fixture']))
 PY
@@ -77,26 +97,31 @@ Expected: `60.0 current reviewed_and_accepted`. The measured projection remains 
 ## Regression checks
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_design_lint.py tests/test_design_lint_differential.py \
+export OPENBLAS_NUM_THREADS=1
+.venv/bin/python -m pytest -q -rs tests/test_design_lint.py tests/test_lint_runs.py \
   tests/test_cantilever.py tests/test_cantilever_boundary.py tests/test_cli_reference.py \
-  tests/test_report.py tests/test_validation.py tests/test_mujoco_review.py \
+  tests/test_report.py tests/test_validation.py tests/test_mujoco_review.py tests/test_review.py \
   tests/test_bench.py::test_entry_document_required_reading_stays_under_budget
+.venv/bin/python -m pytest -q --durations=20  # includes all 15 differentials
 ```
 
-Ubuntu 26.04 on WSL2, CPython 3.12.12, pyldraw3 1.7.0, shared official library and shadow data, ldraw-mujoco 0.5.0 / MuJoCo 4.1.0. The focused checks passed (115 in the short run, 15 differential cases in the full run). Required agent reading: 5,721 estimated tokens against a 6,000 budget.
+Ubuntu 26.04 on WSL2, CPython 3.12.12, pyldraw3 1.7.0, shared official library and shadow data, ldraw-mujoco 0.5.0 / MuJoCo 4.1.0. Required agent reading: 5,731 estimated tokens against a 6,000 budget.
 
-| Full suite (`.venv/bin/python -m pytest -q --tb=line`) | Passed | Failed | Skipped |
+| Run | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| Master `379be7a4`, earlier baseline | 818 | 60 | 1 |
-| Previous milestone `ebd7c8ec` | 895 | 59 | 1 |
-| Simplified screen | 893 | 59 | 1 |
+| Previous simplified-screen full run, before the last inset control | 893 | 59 | 1 |
+| Integrated full run, before the mixed-run test and summary split | 912 | 60 | 2 |
+| Final regression rerun excluding the unchanged differential suite | 898 | 60 | 2 |
+| All differential cases in the full run, including Boombox and Copper Bean | 15 | 0 | 0 |
+| Final focused run above (overlaps the regression suite) | 157 | 0 | 1 |
 
-**Not a green suite.** Sorted failing node IDs matched the previous milestone exactly, predominantly Technic connector and authoring cases. Three obsolete threshold tests were replaced by one replay of all historical reviews. The final focused run also covered an additional inset-row control and the summary hint added after the full run, plus the reading budget. To compare two completed pytest logs, extract each failure list with `awk '/^FAILED / {print $2}' RUN.log | LC_ALL=C sort` and compare the lists, not just the totals.
+**Not a green suite.** Both integrated runs retained the 59 known failing IDs, predominantly Technic connectivity, placement and authoring. The only additional failure, `tests/test_model_selector.py::test_library_environment_precedence`, compared a resolved library symlink against the literal worktree path. It failed on both `081ca623` and the integration with symlinked `data/ldraw`. With a local library directory, all three selector tests passed on both. No selector code or expectation was changed. The skips were the absent sibling `LegoTechnicSimulation` checkout and a 1×4 slope conflict fixture requiring deferred shadow data. A mixed plate/slope control independently verifies reselection on the existing data. Compare failing IDs with `awk '/^FAILED / {print $2}' RUN.log | LC_ALL=C sort`, not just totals.
 
 [Seven example plans and controlled trials](../../bench/design-lint/cantilever.md): 91 eligible plates, 22 with a projection, only five still projecting at completion. All 14 historical reviews verified against freshly generated reports; 403 loaded trials replayed exactly. No existing model was edited.
 
 ## Questions for review
 
+- Should estimates also separate visible seams from unknown visibility? What extra build time is acceptable for dense models?
 - Which repeated or temporary observations should an agent group together without hiding assembly evidence?
 - When does a route around a plate justify a local test? What boundary sensitivity would invalidate that reduction?
 - Which use should the first measurements represent: seating, display or handling? A separation force is not stiffness. Measure both before fitting a model, and keep Nomadic for validation. [Literature and units](design-lint-research.md) · [Home protocol](cantilever-calibration.md)
