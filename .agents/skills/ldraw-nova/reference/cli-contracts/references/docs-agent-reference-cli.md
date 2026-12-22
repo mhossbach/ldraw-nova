@@ -6,9 +6,37 @@ For the normal modeling loop, follow [AGENTS.md](../../../AGENTS.md). Use `build
 
 Every successful `ldraw-agent build` reports advisory design lint alongside its validation results. The summary gives counts and at most one example of each suggestion status. Use `build PLAN --report FILE` for the full `lint.candidates` list, including exact placements, transforms and per-copy evidence. `--quiet` retains counts and coverage. `--no-lint` disables the advisory stage for benchmarking or debugging.
 
-Build lint reuses the validated geometry and matched contacts. Above 500 placements, default validation skips matching. If a candidate needs it, lint matches that same geometry once for its own analysis. Validation's coverage and verdict still describe the original build checks. Explicit `--contacts none` leaves candidates needing that evidence unassessed. Read `lint.coverage` for the contact source, the number of placements with incomplete connector metadata, and whether analysis was partial or unavailable. The build remains successful if the advisory stage encounters an error.
+Build lint reuses the validated geometry and matched contacts. Above 500 placements, default validation skips matching. If a merge candidate or reviewed plate needs it, lint matches that same geometry once for its own analysis. Validation's coverage and verdict still describe the original build checks. Explicit `--contacts none` leaves candidates needing that evidence unassessed. Read `lint.coverage` for the contact source, the number of placements with incomplete connector metadata, and whether analysis was partial or unavailable. The build remains successful if the advisory stage encounters an error.
 
 Both commands assess all eligible candidates by default. Standalone `--max-candidates N` sets an explicit limit and reports any remaining candidates as unassessed. A finished design may retain suggestions for intentional seams, strength, assembly order or function.
+
+### Cantilever screening
+
+Read `cantilever` in standalone lint JSON or `lint.cantilever` in a successful build report. Warnings are per occurrence, not merge candidates. `--cantilever-score 2` is the standalone default; `0` returns every positive score. Check `outcomes` for skipped or unattached plates. `section_stages` records changes in section-local step order; `completed` includes installed neighbours across sections. Look at `press_outside_previous` **before** placing that step. `contact_envelope_only` means there was no unambiguous earlier mount. A support hull is not proof of rigidity.
+
+For a targeted experiment, choose a finding's `index` (not its list position) and agree on a fixture, loads and tolerances first. The following numbers illustrate the protocol; they are not LEGO specifications. The probe uses setup's isolated MuJoCo Python, not the normal hold checker.
+
+```sh
+./ldraw-agent lint MODEL.plan.json --report screen.json
+bin/uv-tools/ldraw-mujoco/bin/python -m ldraw_tools.cantilever_probe screen.json \
+  --index 1 --records output/load-reviews --force-n 0.1 --release-mm 0.5 \
+  --max-mm 1 --max-deg 5 --max-gap-mm 0.25 \
+  --accept-reason 'For this display fixture, motion within these limits is acceptable.'
+./ldraw-agent lint MODEL.plan.json --cantilever-review PATH_PRINTED_BY_PROBE
+```
+
+Check the [decision guide](../cards/review.md#review-cantilever-warnings) first. `--accept-reason` is conditional authorization, not a way to clear a warning. Omit it during exploration. An in-limit result without a reason stays inconclusive. Normal builds do not automatically read external records.
+
+The probe clamps the earlier direct mounts; use `--mounts INDEX ...` only with an explicit alternative fixture. It tests local ±X, ±Y and ±Z and any new off-support presses. Use only a trusted record for the intended conditions. Retain the report and record together. Inspect `review_status`:
+
+- `unreviewed_geometric_warning`: check intent and hand support. No automatic repair.
+- `reviewed_and_accepted`: retain the geometry and reason for these conditions; do not retry an edit.
+- `confirmed_mechanical_concern`: a specified **simulation** limit was exceeded; inspect trials, not just the label.
+- `inconclusive`: missing, uncertain or incomplete evidence, or no explicit acceptance rationale. Investigate before deciding.
+
+An identical probe reuses its record. Changed conditions require another run; `review_match: stale` means the supplied record does not apply. Records do not suppress validation, modify the model or replace whole-model review. [Assumptions and illustrated results](../../../bench/design-lint/cantilever.md)
+
+### Rectangular merges
 
 Run `./ldraw-agent lint MODEL.plan.json` or `./ldraw-agent lint MODEL.mpd` for JSON suggestions about adjacent plain bricks, plates and tiles. Standalone LDR files are supported. Each candidate identifies both source placements, their section-local replacement and the installed copies it affects.
 

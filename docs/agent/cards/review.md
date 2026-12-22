@@ -12,12 +12,19 @@ If the hold reports movement, open each reported `xray/hold-failure-*/mosaic.png
 
 ## Review lint suggestions
 
-Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The rule covers adjacent pairs of plain rectangular bricks, plates and tiles.
+Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The merge rule covers adjacent pairs of plain rectangular bricks, plates and tiles. `design.cantilever` screens plate projections and dependent branches separately. Inspect `lint.cantilever.findings` and the [targeted probe workflow](../reference/cli.md#cantilever-screening). Do not redesign a reviewed and accepted construction for the same test conditions. A warning is not a failed build.
 
 - Evaluate both `accepted` and `conditional` suggestions in the installed model. For conditional suggestions, inspect the connector or collision caveats for each affected copy. Apply worthwhile changes to the plan or generator, rebuild, and rerun review on the edited construction.
 - Keep module anchors. When a finding includes `source_review`, preserve the named seats, review the suggested target paths and selectors, and compare the affected placements after rebuilding.
 - Keep a pair when merging it would harm appearance, strength, assembly sequence or function. In working notes outside the review bundle, identify the placements and give the reason, for example “keep the two roof tiles so the hatch lifts off.” A finished model can retain lint findings.
 - Check `lint.coverage` and `skipped_adjacencies`. Use `build --report FILE` for every candidate, its reason and per-copy evidence. Standalone `lint PLAN` also provides these details. Both assess all eligible candidates by default.
+
+## Review cantilever warnings
+
+- Compare installation, the **preceding** support hull for each later press, and completion. Distinguish the plate score from a projecting attachment. Trace a second path around the plate to a credible support; an earlier small fitting is not automatically ground. [Nomadic example](../../../bench/design-lint/nomadic.md).
+- Investigate reported build problems, an off-support press without finger access or an exposed branch likely to be handled. Press along the installation normal. For lifting or side loads use the grip point and relevant signs. Identify the reaction and declare loads and acceptable displacement, rotation and separation **before** running the [probe](../reference/cli.md#cantilever-screening).
+- Check whether the assumed clamps match the actual grip. Never fix an arbitrary cut edge to make a [local analysis](../../maintainers/cantilever-local.md) pass. Treat unknown order, missing links, unrealistic clamps and boundary-sensitive verdicts as inconclusive. The gravity hold is not a clutch test.
+- Preserve the report, rationale, test conditions and record outside the review bundle. Explicitly reapply `lint FILE --cantilever-review RECORD` before acting; a new build alone does not reload reviews. If current, accepted and applicable, **keep the geometry**. Changed loads or backing require a new record. A breached simulation limit warrants investigation, not automatic repair. For actual insertion effort, release, safety or conflict with observed behavior, [test physically](../../maintainers/cantilever-calibration.md).
 
 ## Look at the model
 

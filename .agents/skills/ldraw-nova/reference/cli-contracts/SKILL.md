@@ -34,6 +34,8 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 
 ## Inspect design lint
 
+`cantilever.findings` is independent of merge `counts` and validation. In build reports use `lint.cantilever`. Check `outcomes` for missing evidence. `--cantilever-score 0` shows every positive score. For [triage](../../review-and-deliver/SKILL.md#review-cantilever-warnings), select the exact occurrence `index`, not the list position. The [probe workflow](references/docs-agent-reference-cli.md#cantilever-screening) describes the isolated MuJoCo command and test limits. `lint FILE --cantilever-review RECORD` checks one explicitly selected review. A current `reviewed_and_accepted` record applies only for its intended conditions; preserve it. `unreviewed_geometric_warning`, `confirmed_mechanical_concern` (simulation only) and `inconclusive` do not authorize an automatic edit.
+
 `lint FILE` reads a plan, MPD or LDR without modifying it. It prints JSON and optionally writes `--report NEW_FILE` without overwriting an existing file. Both commands assess all eligible pairs by default. Standalone `--max-candidates N` leaves any remaining pairs `unassessed`.
 
 [Review `accepted` and `conditional` suggestions](../../review-and-deliver/SKILL.md#review-lint-suggestions), including per-copy caveats. Check the reasons for `rejected` and `unassessed` candidates. Exit 0 means validation passed, not that every pair was assessed or should be merged. Inspect `validation`, `counts` and `budget_exhausted`.

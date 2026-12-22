@@ -293,10 +293,12 @@ Add the licence comment and AI keywords to a built MPD and check its delivery me
 
 ### `lint`
 
-Suggest rectangular part merges with connection and collision evidence
+Review rectangular merges and cantilever geometry
 
 - `FILE`: Nova plan, MPD or LDR to inspect read-only
 - `--max-candidates`: Limit assessed proposals (default: all)
+- `--cantilever-score` (default 2.0): Minimum geometric cantilever review score (default: 2)
+- `--cantilever-review`: Apply a matching MuJoCo probe record to one warning
 - `--report`: Also write JSON to a new file (never overwrite)
 
 ### `build`
