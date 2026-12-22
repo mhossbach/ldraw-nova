@@ -30,7 +30,7 @@ Look at the model, check it physically with MuJoCo, then finalize and hand over 
 
 ## Review lint suggestions
 
-Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. Consolidation covers reviewed runs of 2–4 parts and sampled catalogue pairs. For `discovery`, inspect recesses, underside access and unused connectors even if the recorded layouts match. Plate projections are separate. `accepted` means the merge met the rule's checks, not that the edit is desirable.
+Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. Consolidation covers reviewed runs of 2–4 parts, catalogue pairs and plain stacks. For `discovery`, inspect recesses, underside access and unused connectors even if the recorded layouts match. Stacks remove internal joints: preserve deliberate seams, removable layers and step order. External seat checks do not establish mechanical strength. Plate projections are separate. `accepted` means the merge met the rule's checks, not that the edit is desirable.
 
 - Read `lint.optimization.recommended` in `build PLAN --report FILE` as one-based candidate numbers. These disjoint runs were checked together at proposed poses. Never sum overlapping savings. Check connector, optimization and assessment coverage separately.
 - Inspect `accepted` and `conditional` runs and each copy's caveats. Compare `visible_seam` and `unknown` with renders. Even `low_risk` is approximate. Preserve deliberate seams. Apply chosen changes to the plan or generator, rebuild, compare renders and rerun review.

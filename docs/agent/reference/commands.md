@@ -293,7 +293,7 @@ Add the licence comment and AI keywords to a built MPD and check its delivery me
 
 ### `lint`
 
-Review consolidation runs, catalogue pairs, estimated savings, seams and plate projections
+Review consolidation runs, pairs and stacks, estimated savings, seams and plate projections
 
 - `FILE`: Nova plan, MPD or LDR to inspect read-only
 - `--max-candidates`: Limit assessed proposals (default: all)

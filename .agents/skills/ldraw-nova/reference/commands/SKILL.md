@@ -30,7 +30,7 @@ Many checking commands share these:
 | Command | Use | Key options |
 |---|---|---|
 | `build PLAN` | build a validated MPD and report advisory design lint on success | `--output` (default NAME.mpd beside the plan), `--report`, `--force`, `--quiet`, `--no-lint` (skip suggestions), shared options |
-| `lint FILE` | inspect runs, catalogue pairs, savings, seams and plate projections for a plan, MPD or LDR (read-only) | `--max-candidates N` (merges), `--cantilever-index N` (also inspect a non-projecting plate) or `--cantilever-review RECORD`, `--report NEW_FILE` (never overwrite) |
+| `lint FILE` | inspect runs, pairs, stacks, savings, seams and plate projections for a plan, MPD or LDR (read-only) | `--max-candidates N` (merges), `--cantilever-index N` (also inspect a non-projecting plate) or `--cantilever-review RECORD`, `--report NEW_FILE` (never overwrite) |
 | `review FILE` | build if needed, check, render and compare BOMs in one folder | `--outdir` (default SOURCE-review), `--no-render`, `--mujoco`, `--final`, `--draft`, `--views` (default home top front; `--final`: all seven), `--timeout` 90, `--force`, shared options |
 | `finalize MODEL` | add the licence comment and AI keywords to `ai-NAME.mpd`, check delivery metadata | `--output` (default: in place) |
 | `validate FILE` | check an MPD's source; `--geometry` adds assembly geometry | `--profile {assembly,syntax}`, `--geometry`, `--strict` (warnings fail), shared options |
