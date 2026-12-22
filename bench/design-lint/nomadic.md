@@ -1,6 +1,6 @@
 # SS Nomadic: does the screen catch the physical build problem?
 
-**Both original tan plates warn. Neither warns in the actual Revision 1.** Revision 2, variant A (R2A), retains the added supports but flags both plates again for projecting attachments. Warning count alone would give the wrong verdict. No model, threshold, part list or support heuristic was changed for this comparison.
+**The simplified screen finds both original tan 2×4 plates.** In both revised editions, A no longer projects and B retains a one-pitch projection. The same seat geometry now gives the same observations despite differences in step grouping. No model was edited and no special case was added to lint.
 
 ![Assembly steps and lower support maps for both tan plates](nomadic-steps.webp)
 
@@ -20,35 +20,38 @@
 
 Match by pose: colour 19 `3020.dat` at `(0, −56, Z)` in `nomadic.ldr`. Each row has two confirmed lower seats at X = ±10. Only A was supported at the extreme end; B's row was one pitch inward. Distances are LDU (0.4 mm each). The pressure arm is the distance from a new seat centre to the **prior pitch-cell hull**, not a measured moment about a known physical pivot. `#` is the expanded occurrence index, followed by the one-based MPD line.
 
-| Plate | File | # / line | Lower rows Z | Outside at placement | Max projection | Longest later press arm | Plate score at placement → peak review score |
-|---|---|---|---|---:|---:|---:|---:|
-| A, Z 210 | Original | 190 / 406 | 180 | 75% | 60 | 50 | 5.625 → 6.25 |
-| A | R1 | 172 / 367 | 180, **240** | 0% | 0 | 0 | 0 → 0 |
-| A | R2A | 171 / 417 | 180, **240** | 0% | 0 | 0 | 0 → 3.20 |
-| B, Z 370 | Original | 191 / 408 | 380 | 75% | 40 | 30 | 3.75 → 3.75 |
-| B | R1 | 173 / 369 | **340**, 380 | 25% | 20 | 10 | 0.625 → 1.25 |
-| B | R2A | 172 / 419 | **340**, 380 | 25% | 20 | 10 | 0.625 → 2.50 |
+| Plate | Edition | # / line | Lower rows Z | Area outside at placement (LDU²) | Max projection | Farthest later seat beyond prior hull |
+|---|---|---|---|---:|---:|---:|
+| A, Z 210 | Original | 190 / 406 | 180 | 2,400 (75%) | 60 | 50 |
+| A | R1 | 172 / 367 | 180, **240** | 0 | 0 | 0 |
+| A | R2A | 171 / 417 | 180, **240** | 0 | 0 | 0 |
+| B, Z 370 | Original | 191 / 408 | 380 | 2,400 (75%) | 40 | 30 |
+| B | R1 | 173 / 369 | **340**, 380 | 800 (25%) | 20 | 10 |
+| B | R2A | 172 / 419 | **340**, 380 | 800 (25%) | 20 | 10 |
 
-- **Original:** MPD step 17 installs the stacks and plates together. Step 18 adds the transverse strip. Step 19 adds six off-hull seats per plate. The jumper `15573` at Z 240 is 20 mm beyond A's support hull; `3069b` at Z 340 is 12 mm beyond B's. Several tile contacts are potential. The completed contact hull alone scores zero because it includes the caps. That does not prove support.
-- **R1:** step 14 installs the posts and plates together; steps 15 and 16 add the strip and upper details. Additional lower rows remove the long arms. B still has two seats 4 mm beyond the hull at Z 400. With no older direct mount the rule uses `contact_envelope_only`; it cannot identify the caps as dependent branches. A has no positive score, B is below the default 2. Neither was skipped for metadata.
-- **R2A:** step 31 (page comment 32) installs the posts separately, before the plates at step 33 (page 34). The posts are now older direct mounts. A warns from step 34 because of the transverse fittings. B warns at step 36 (page 37) because of the projecting tiles. The actual pressure geometry did not revert. **Keep the added supports** and physically check the residual end and finger access. This is an assembly-order sensitivity of the heuristic, not a measured difference in strength.
+- **Original:** MPD step 17 installs the stacks and plates together. Step 18 adds the transverse strip. Step 19 adds six off-hull seats per plate. The jumper `15573` at Z 240 is 20 mm beyond A's support hull; `3069b` at Z 340 is 12 mm beyond B's. Several tile contacts are potential. The completed hull includes the caps and has no projection. A final-only check would miss both original cases. Neither the hull nor the later seat locations tell us how hard the builder pressed.
+- **R1:** step 14 installs the posts and plates together; steps 15 and 16 add the strip and upper details. Additional lower rows remove the long arms. B still has two seats 4 mm beyond the hull at Z 400. A has a 40 LDU empty strip between its end rows but no projecting corner. That is not a test for bending.
+- **R2A:** step 31 (page comment 32) installs posts separately, before the plates at step 33 (page 34). The corresponding details arrive at steps 34 and 36 (the latter on page 37). The old score treated earlier posts as fixed roots and reported both A and B for attached fittings, even though it reported neither in R1. The new screen treats earlier and same-step mates alike once present, without treating either as fixed.
 
-## All other warnings
+**Review recommendation:** keep the added supports. Inspect access for supporting the last row of B during installation. A residual 4 mm offset is a reason to look at the instructions, not a reason by itself to redesign.
 
-![Xray highlights of the six original, two R1 and eight R2A warnings](nomadic-findings.webp)
+## Other observed projections
 
-Xray/LeoCAD reported that bounds omit some embedded hull parts. Highlighting locates occurrences; Nova supplies the contact counts. Follow MPD order, not the non-monotonic R2A page comments. The following rows cover every remaining finding; numbers are **# / line / MPD step**.
+![Highlighted plates with an observed projection in the original, R1 and R2A](nomadic-findings.webp)
 
-| Original | R1 | R2A | Peak | Interpretation |
-|---|---|---|---:|---|
-| 112 / 244 / 11 | 82 / 181 / 8 | 79 / 203 / 18 | 5.59 | Aft `3020` at Z 470. Six lower seats; `87079` presses 10 LDU beyond the hull in steps 12 / 10 / 21. A seven-piece side group reaches 44.72 LDU out. **Plausible handling concern** near the reported stern difficulty, not proof of its cause. Support during installation. |
-| 117 / 255 and 118 / 257 / 12 | — | — | 63.20 | Mirrored `3623` strips. The presumed fixed `60897` centre attachment is potential. The rule calls 208 pieces including the hull a dependent branch. **Likely inverted fixture**, not a 208-piece lever. R2A counterparts #89 and #94 have same-step fittings and peak at 1.67 in a score-zero diagnostic run. |
-| 194 / 415 / 18 | 176 / 376 / 15 | 175 / 427 / 34 | 3.20 | Transverse `3710` at Z 180, two centre seats on A. `26047` fittings reach 25.61 LDU outside. **Likely intentional**; check one-sided handling. Not independent evidence that A's posts failed. |
-| — | — | 15 / 45 and 18 / 51 / 3 | 2.50 | Hull crosspieces `3020` and `3710`. Same-step upper mates extend one pitch; the path changes in step 4 before the underside seats in step 5. **Likely temporary nuisance** if backed. Order within step 3 is unknown. |
-| — | — | 170 / 413 / 32 | 2.50 | White `3020` at Z 290 supported at both ends. Lateral trim extends 20 LDU at step 34. **Likely intentional**; avoid lifting by the trim. |
-| — | — | 174 / 423 / 33 | 2.50 | Both bottom seats of `3023b` at Z 320 occupied. The projecting strip at step 34 gains another route in step 35. **Transient and uncertain**: all four direct contacts are potential. |
+Xray/LeoCAD reported that bounds omit some embedded hull parts. Highlighting locates occurrences; Nova supplies the contact counts. The remaining findings all have a maximum projection of 20 LDU and a greatest later seat offset of 10 LDU. Numbers are **# / line / MPD step**.
 
-All three passed baseline validation, not a strength test. The archived R1 build report separately records that whole-model interference stopped the final hold. Each file had five incomplete connector occurrences. For original / R1 / R2A respectively: **229 / 211 / 210** occurrences; **62 / 52 / 51** eligible plates; **24 / 22 / 21** withheld near incomplete metadata; **32 / 28 / 22** below threshold; **6 / 2 / 8** warnings. No warning was converted into a mechanical acceptance.
+| Original | R1 | R2A | Direct observations |
+|---|---|---|---|
+| 2 / 14 / 1 | 2 / 14 / 1 | 2 / 15 / 1 | `3020`, four initial seats; 1,600 LDU² outside. The projection disappears at steps 3 / 2 / 3. |
+| 112 / 244 / 11 | 82 / 181 / 8 | 79 / 203 / 18 | Aft `3020`, six lower seats; two later seats outside the preceding hull at steps 12 / 10 / 21. Near the reported stern difficulty, not proof of its cause. |
+| — | 90 / 198 and 95 / 208 / 9 | 89 / 227 and 94 / 237 / 20 | Mirrored `3623` strips start with one seat. The projection disappears at step 10 in R1 and step 22 in R2A. |
+| — | — | 66 / 165 / 12 | `3021`, four initial contacts, ten at step 13. |
+| — | — | 178 / 433 and 179 / 435 / 34 | `3710`, two initial contacts each, four at step 35. |
+
+Every measured projection here is temporary. Original #117/#118 no longer flag: the old rule had treated 208 pieces, including the hull, as hanging from small stern fittings. That was an inferred fixture, not a measurement. Removing it does not establish that those fittings are strong.
+
+All three passed baseline validation, not a strength test. The archived R1 build report separately records that whole-model interference stopped the final hold. Each file had five incomplete connector occurrences. For original / R1 / R2A respectively: **229 / 211 / 210** occurrences; **62 / 52 / 51** eligible plates; **24 / 22 / 21** withheld near incomplete metadata; **34 / 25 / 22** with no projection and **4 / 5 / 8** with projections. The previous score produced 6 / 2 / 8 warnings of different kinds. No warning was converted into a mechanical acceptance.
 
 ## Local MuJoCo experiment — uncalibrated
 
@@ -72,7 +75,7 @@ Before the jumper, A's free simulation changed from 23.82° / 0.324 mm peak rota
 
 ## Reproduce
 
-The [compressed evidence](nomadic-evidence.json.gz) includes all default warnings, local box fixtures, links, settings, control runs and trials. Replay the local experiments without the private MPDs from the repository root after setup:
+The [compressed evidence](nomadic-evidence.json.gz) includes every finding, revised A as a separate `selected` observation, local box fixtures, links, settings, control runs and trials. The 72 loaded trials and 36 controls reproduced the earlier study exactly. Replay the local experiments without the private MPDs from the repository root after setup:
 
 ```sh
 bin/uv-tools/ldraw-mujoco/bin/python - <<'PY'
@@ -98,10 +101,10 @@ To regenerate the **screen and cuts** as well, set `SHIP` to the archive directo
 ```sh
 out=$(mktemp -d)
 ./ldraw-agent lint "$SHIP/origin/ai-ss-nomadic.mpd" > "$out/original.json"
-./ldraw-agent lint "$SHIP/rev1/ai-ss-nomadic.mpd" > "$out/revision1.json"
-./ldraw-agent lint "$SHIP/rev2/models/A-original/ai-ss-nomadic-original.mpd" > "$out/rev2a.json"
+./ldraw-agent lint "$SHIP/rev1/ai-ss-nomadic.mpd" --cantilever-index 172 > "$out/revision1.json"
+./ldraw-agent lint "$SHIP/rev2/models/A-original/ai-ss-nomadic-original.mpd" --cantilever-index 171 > "$out/rev2a.json"
 bin/uv-tools/ldraw-mujoco/bin/python -m bench.nomadic_cantilever \
   "$out/original.json" "$out/rev2a.json" --revision1 "$out/revision1.json" > "$out/study.json"
 ```
 
-[Benchmark code](../nomadic_cantilever.py). For the pictures run `bin/ldraw-xray render FILE --shadow data/offLibShadow --view home -o OUT` with `--steps 17`, `14` or `36` respectively. For assembled overlays use `--ghost --highlight line:244,255,257,406,408,415`, `line:181,376` or `line:45,51,203,413,417,419,423,427` instead. Use a fresh output directory per render.
+[Benchmark code](../nomadic_cantilever.py). For the pictures run `bin/ldraw-xray render FILE --library data/ldraw --shadow data/offLibShadow --view home -o OUT` with `--steps 17`, `14` or `36` respectively. For assembled overlays use `--ghost --highlight line:14,244,406,408`, `line:14,181,198,208,369` or `line:15,165,203,227,237,419,433,435` instead. Use a fresh output directory per render.

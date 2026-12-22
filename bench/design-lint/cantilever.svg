@@ -9,16 +9,16 @@
   </defs>
   <rect width="960" height="546" fill="#f7f9fa" rx="12"/>
   <g font-family="Arial,sans-serif" fill="#193348" font-size="16">
-    <text x="36" y="36" font-size="22" font-weight="bold">A · Where is the plate supported?</text>
-    <rect x="532" y="21" width="20" height="16" fill="#80cabb"/><text x="559" y="35">Support hull</text>
+    <text x="36" y="36" font-size="22" font-weight="bold">A · Where are the occupied seats?</text>
+    <rect x="532" y="21" width="20" height="16" fill="#80cabb"/><text x="559" y="35">Contact hull</text>
     <rect x="690" y="21" width="20" height="16" fill="#ffd299"/><text x="718" y="35">Outside the hull</text>
     <g transform="translate(64 76)"><rect width="192" height="96" fill="#ffd299"/><rect width="48" height="96" fill="#80cabb"/><use href="#plate"/><use href="#pair"/>
       <path d="M48 -10H192" stroke="#a93b21" stroke-width="2" marker-end="url(#arrow)"/><text x="99" y="-15" fill="#a93b21" font-size="14">60 LDU</text>
-      <text x="96" y="121" text-anchor="middle" font-weight="bold">End row · 5.625</text><text x="96" y="143" text-anchor="middle">75% outside</text></g>
+      <text x="96" y="121" text-anchor="middle" font-weight="bold">End row · 60 LDU</text><text x="96" y="143" text-anchor="middle">75% outside</text></g>
     <g transform="translate(384 76)"><rect width="192" height="96" fill="#ffd299"/><rect x="48" width="96" height="96" fill="#80cabb"/><use href="#plate"/><use href="#pair" x="48"/><use href="#pair" x="96"/>
-      <text x="96" y="121" text-anchor="middle" font-weight="bold">Middle rows · 1.25</text><text x="96" y="143" text-anchor="middle">50% outside</text></g>
+      <text x="96" y="121" text-anchor="middle" font-weight="bold">Middle rows · 20 LDU</text><text x="96" y="143" text-anchor="middle">50% outside</text></g>
     <g transform="translate(704 76)"><rect width="192" height="96" fill="#80cabb"/><use href="#plate"/><use href="#pair"/><use href="#pair" x="144"/>
-      <text x="96" y="121" text-anchor="middle" font-weight="bold">Both ends · 0</text><text x="96" y="143" text-anchor="middle">0% outside, gap bridged</text></g>
+      <text x="96" y="121" text-anchor="middle" font-weight="bold">Both ends · 0 LDU</text><text x="96" y="143" text-anchor="middle">0% outside, 40 LDU gap</text></g>
     <path d="M36 245H924 M519 267V516" stroke="#c6d3db"/>
     <text x="36" y="287" font-weight="bold" font-size="21">B · Does the far end have a return path?</text>
     <g transform="translate(48 354)">
