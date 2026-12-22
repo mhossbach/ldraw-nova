@@ -297,8 +297,8 @@ Review rectangular merges and cantilever geometry
 
 - `FILE`: Nova plan, MPD or LDR to inspect read-only
 - `--max-candidates`: Limit assessed proposals (default: all)
-- `--cantilever-score` (default 2.0): Minimum geometric cantilever review score (default: 2)
-- `--cantilever-review`: Apply a matching MuJoCo probe record to one warning
+- `--cantilever-index`: Also inspect a plate occurrence with no projection
+- `--cantilever-review`: Check a saved review against its plate occurrence
 - `--report`: Also write JSON to a new file (never overwrite)
 
 ### `build`

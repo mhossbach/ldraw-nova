@@ -3,35 +3,26 @@ import hashlib
 import json
 from pathlib import Path
 
+from .cantilever_fixture import legacy_finding, observation, reachable
 
-PROTOCOL = 'nova-cantilever-2'
+LEGACY = 'nova-cantilever-2'
+PROTOCOL = 'nova-cantilever-3'
 
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def reachable(start, links):
-    graph = {}
-    for link in links:
-        a, b = link['stud'], link['socket']
-        graph.setdefault(a, set()).add(b)
-        graph.setdefault(b, set()).add(a)
-    found, stack = set(start), list(start)
-    while stack:
-        for node in graph.get(stack.pop(), set()) - found:
-            found.add(node)
-            stack.append(node)
-    return found
-
-
-def fingerprint(scene, finding):
+def fingerprint(scene, finding, protocol=PROTOCOL):
     # Disconnected scenery, line numbers and review notes do not change a collision-free fixture.
     nodes = reachable([finding['index']], scene['links'])
     component = dict(scene, bodies=[b for b in scene['bodies'] if b['index'] in nodes],
                      links=[link for link in scene['links'] if link['stud'] in nodes])
+    if protocol == LEGACY and 'body_half_xz' in finding:
+        component['handling_axes'] = 'plate-local ±X ±Y ±Z'
+        finding = legacy_finding(scene, finding)
     evidence = {k: v for k, v in finding.items() if k not in ('line', 'review', 'review_status')}
-    return digest([PROTOCOL, component, evidence])
+    return digest([protocol, component, evidence])
 
 
 def classify(stages, settings, reason):
@@ -45,10 +36,10 @@ def classify(stages, settings, reason):
                     trial['max_displacement_mm'] > settings['max_mm'] or
                     trial['max_rotation_deg'] > settings['max_deg'] or
                     trial['max_separation_mm'] > settings['max_gap_mm']):
-                return 'confirmed_mechanical_concern', 'Exceeded the simulated fixture criteria.'
+                return 'limits_exceeded', 'Exceeded the simulated fixture criteria.'
     if reason:
         return 'reviewed_and_accepted', reason
-    return 'inconclusive', 'Within simulation limits; no acceptance rationale supplied.'
+    return 'within_limits', 'Within simulation limits; no acceptance rationale supplied.'
 
 
 def read_record(filename):
@@ -56,20 +47,20 @@ def read_record(filename):
     if not isinstance(record, dict):
         raise ValueError('Expected a cantilever review object')
     checksum = record.pop('record_hash', None)
-    if (checksum != digest(record) or record.get('protocol') != PROTOCOL or
+    if (checksum != digest(record) or record.get('protocol') not in (PROTOCOL, LEGACY) or
             record.get('conditions_hash') != digest(record.get('conditions'))):
         raise ValueError('Invalid or obsolete cantilever review record')
     return record
 
 
-def apply_review(report, filename):
-    """Explicit selection of a recorded test envelope, never a global suppression."""
-    record = read_record(filename)
+def apply_review(report, filename, *, record=None):
+    """Attach the selected record alongside the geometry, never change the finding."""
+    if record is None:
+        record = read_record(filename)
+    report.pop('review', None)
     report['review_match'] = 'stale'
-    for finding in report['findings']:
-        if record['index'] != finding['index'] or record['fingerprint'] != fingerprint(report['probe_scene'], finding):
-            continue
-        finding['review_status'] = record['status']
-        finding['review'] = dict(file=str(filename), reason=record['reason'], conditions=record['conditions'])
+    finding = observation(report, record['index'])
+    if finding and record['fingerprint'] == fingerprint(report['probe_scene'], finding, record['protocol']):
         report['review_match'] = 'current'
-        break
+        report['review'] = dict(file=str(filename), index=record['index'], protocol=record['protocol'],
+                                status=record['status'], reason=record['reason'], conditions=record['conditions'])

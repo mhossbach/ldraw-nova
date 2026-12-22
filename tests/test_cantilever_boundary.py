@@ -1,7 +1,7 @@
 """A reduction is valid only for the stated fixture, never a graph-radius clamp."""
 import pytest
 
-from bench.nomadic_cantilever import local_branch
+from ldraw_tools.cantilever_fixture import local_branch
 
 
 def edge(a, b):

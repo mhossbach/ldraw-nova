@@ -7,7 +7,8 @@ from xml.etree import ElementTree as ET
 import mujoco as mj
 import numpy as np
 
-from .cantilever_review import PROTOCOL, classify, digest, fingerprint, reachable, read_record
+from .cantilever_fixture import active_links, fixture_stages, observation, reachable
+from .cantilever_review import PROTOCOL, classify, digest, fingerprint, read_record
 
 LDU = 0.0004
 
@@ -110,12 +111,15 @@ def trial(model, anchors, links, mounts, target, point, force, settings, *, reac
                 lost_attachment=target not in reachable(mounts, [l for l, lost in zip(links, released) if not lost]))
 
 
-def scenarios(finding):
+def scenarios(finding, case='both'):
     index = finding['index']
     for state in [*finding['section_stages'], finding['completed']]:
         step = state.get('step')
-        for p in state.get('press_outside_previous', []):
-            yield step-1, 'press', index, p['point_ldu'], p['direction']
+        if case in ('press', 'both'):
+            for p in state.get('press_outside_previous', []):
+                yield step-1, 'press', index, p['point_ldu'], p['direction']
+        if case == 'press':
+            continue
         targets = [(index, state['plate_point_ldu'])]
         if 'branch_load' in state:
             branch = state['branch_load']
@@ -133,13 +137,14 @@ def experiment(scene, finding, settings):
     matrix = np.array(plate['matrix'])
     mounts = set(settings['mounts'])
     if not mounts or index in mounts:
-        raise ValueError('No unambiguous prior fixture; select independent mounts explicitly')
+        raise ValueError('Select independent mounts, not the loaded plate')
+    # Archived v2 reports already contained their fixture-specific load points.
+    if 'body_half_xz' in finding:
+        finding = fixture_stages(scene, finding, mounts, final_only=settings['case'] == 'final')
     stages = {}
-    for step, kind, target, point, direction in scenarios(finding):
+    for step, kind, target, point, direction in scenarios(finding, settings.get('case', 'both')):
         if step not in stages:
-            active = {i for i, b in bodies.items() if step is None or
-                      (b['path'][:-1] == plate['path'][:-1] and b['step'] <= step)}
-            links = [l for l in scene['links'] if {l['stud'], l['socket']} <= active]
+            links = active_links(scene, plate, step)
             nodes = reachable([index], links)
             if not mounts <= nodes or target not in nodes or len(nodes) > 100:
                 raise ValueError('Disconnected fixture or component exceeds 100 bodies')
@@ -173,7 +178,9 @@ def main():
     parser.add_argument('report', type=Path)
     parser.add_argument('--index', type=int, required=True, help='Occurrence index in a cantilever finding')
     parser.add_argument('--records', type=Path, required=True)
-    parser.add_argument('--mounts', type=int, nargs='+', help='Override clamped occurrence indices')
+    parser.add_argument('--mounts', type=int, nargs='+', required=True, help='Explicit clamped occurrence indices')
+    parser.add_argument('--case', required=True, choices=('press', 'handling', 'both', 'final'),
+                        help='Off-hull presses, handling across stages, both, or completed handling only')
     parser.add_argument('--force-n', type=positive, required=True)
     parser.add_argument('--release-mm', type=positive, required=True)
     parser.add_argument('--time-constant-s', type=positive, default=0.002)
@@ -186,13 +193,13 @@ def main():
     screen = report.get('lint', report).get('cantilever')
     if not screen:
         parser.error('Expected a complete lint or build report with cantilever analysis')
-    finding = next((f for f in screen['findings'] if f['index'] == args.index), None)
-    if finding is None:
-        parser.error('No warning for that occurrence')
+    finding = observation(screen, args.index)
+    if not finding or 'body_half_xz' not in finding:
+        parser.error('Run current lint with --cantilever-index for an assessed plate occurrence')
     if args.time_constant_s < 0.0004:
         parser.error('Time constant must be at least twice the timestep')
     scene = screen['probe_scene']
-    settings = dict(mounts=sorted(args.mounts or finding['mounts']), force_n=args.force_n,
+    settings = dict(mounts=sorted(set(args.mounts)), case=args.case, force_n=args.force_n,
                     release_mm=args.release_mm, time_constant_s=args.time_constant_s, dt_s=0.0002,
                     duration_s=0.04, density_kg_m3=400, radius_mm=1.6, gravity=False, collisions=False,
                     max_mm=args.max_mm, max_deg=args.max_deg, max_gap_mm=args.max_gap_mm, mujoco=mj.__version__)
@@ -204,7 +211,7 @@ def main():
             cached = read_record(path)
         except ValueError as error:
             parser.error(f'{path}: {error}')
-        if (cached.get('fingerprint') != signature or cached.get('conditions') != settings or
+        if (cached.get('protocol') != PROTOCOL or cached.get('fingerprint') != signature or cached.get('conditions') != settings or
                 cached.get('index') != args.index or
                 (cached.get('status') == 'reviewed_and_accepted' and cached.get('reason') != reason)):
             parser.error(f'{path}: cached record does not match the requested experiment')

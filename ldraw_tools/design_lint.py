@@ -365,7 +365,7 @@ def validate_ldraw(path, parts):
     return model, diagnostics
 
 
-def lint(path, parts, *, max_candidates=None, reference=False, cantilever_score=cantilever.DEFAULT_SCORE):
+def lint(path, parts, *, max_candidates=None, reference=False, cantilever_index=None):
     path = Path(path)
     plan = None
     snapshots = []
@@ -380,11 +380,11 @@ def lint(path, parts, *, max_candidates=None, reference=False, cantilever_score=
     else:
         raise ValueError('lint expects a Nova JSON plan, MPD or LDR')
     return lint_checked(path, model, parts, plan, checked, snapshots[0] if snapshots else None,
-                        max_candidates=max_candidates, reference=reference, cantilever_score=cantilever_score)
+                        max_candidates=max_candidates, reference=reference, cantilever_index=cantilever_index)
 
 
 def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=None,
-                 match_contacts=True, reference=False, cantilever_score=cantilever.DEFAULT_SCORE):
+                 match_contacts=True, reference=False, cantilever_index=None):
     """Assess the already validated model. Build validation owns its verdict and diagnostics."""
     report = dict(rule=RULE, physical_validity='not_proven', part_colour_availability='unknown',
                   caveat_descriptions=CAVEATS.copy(), validation={k: checked[k] for k in ('checks_passed', 'diagnostics')}, candidates=[],
@@ -395,7 +395,7 @@ def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=
     if baseline is None and not reference:
         raise ValueError('Validated geometry snapshot unavailable')
     result = evaluate_rules(path, model, parts, plan, checked.get('source_map'), max_candidates, report,
-                            baseline, match_contacts=match_contacts, cantilever_score=cantilever_score)
+                            baseline, match_contacts=match_contacts, cantilever_index=cantilever_index)
     geometry = checked['geometry']
     missing = geometry['occurrence_count'] - geometry['connection_coverage']['complete']
     incomplete = missing or result['counts']['unassessed'] or not match_contacts
@@ -419,7 +419,7 @@ def matched_index(baseline):
 
 
 def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report, baseline, *,
-                   match_contacts, cantilever_score):
+                   match_contacts, cantilever_index):
     """Merge per definition; screen cantilevers per installed occurrence, never on a merge trial."""
     regular = profiles()
     reference = baseline is None
@@ -512,8 +512,8 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                              affected_copies=len(copies), evidence=evidence)
             if status in ('accepted', 'conditional'):
                 candidate['caveats'] = sorted({c for row in evidence for c in row['caveats']})
-                candidate['action'] = ('Consider replacing the first placement with the proposed placement and removing the '
-                                       'second. This removes their shared seam. Review any caveats and validate the edited model.')
+                candidate['action'] = ('One part could replace this pair, removing their shared seam. Check intent, '
+                                       'assembly order and caveats before deciding. Validate any edit.')
                 if dependencies:
                     requests = dependencies.source_review(locations, copies[0], target, parts)
                     if requests:
@@ -529,7 +529,10 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
             index = matched_index(baseline)
             report['coverage']['contacts'] = 'lint'
         contacts = index.contacts if index else by_owner(baseline.contacts)
-    report['cantilever'] = cantilever.analyse(plates, scene, contacts, paths, steps, regular,
-                                             complete_ports, cantilever_score)
+    screen = cantilever.analyse(plates, scene, contacts, paths, steps, regular, complete_ports, cantilever_index)
+    if screen['findings'] or 'selected' in screen:
+        from .cantilever_fixture import export_scene
+        screen['probe_scene'] = export_scene(scene, contacts, paths, steps, regular, complete_ports)
+    report['cantilever'] = screen
     report['reasons'] = dict(sorted(Counter(row['reason'] for row in report['candidates']).items()))
     return report

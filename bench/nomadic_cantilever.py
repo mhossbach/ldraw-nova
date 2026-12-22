@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ldraw_tools.cantilever_review import reachable
+from ldraw_tools.cantilever_fixture import local_branch
 
 SETTINGS = dict(time_constant_s=0.002, dt_s=0.0002, duration_s=0.04, density_kg_m3=400,
                 radius_mm=1.6, release_mm=0.5)
@@ -18,18 +18,6 @@ SETTINGS = dict(time_constant_s=0.002, dt_s=0.0002, duration_s=0.04, density_kg_
 
 def endpoints(link):
     return {link['stud'], link['socket']}
-
-
-def local_branch(links, target, deck):
-    """Keep every return route on the target side. Never turn cut neighbours into anchors."""
-    component = reachable([target], links)
-    if deck not in component or deck == target:
-        raise ValueError('Backing is not a distinct member of this component')
-    mobile = reachable([target], [link for link in links if deck not in endpoints(link)])
-    retained = mobile | {deck}
-    if len(retained) > 100:
-        raise ValueError('No small branch at this backing: check for a bypass')
-    return retained, len(component)
 
 
 def measure(bodies, links, target, deck, z, fixed):
@@ -82,8 +70,8 @@ def investigate(path, before):
                                 retained=sorted(nodes), cut_sites=len(cut), links=local,
                                 grades=Counter(l['grade'] for l in local), cases=cases))
     # Store only the retained box fixtures, not the ship. A reviewer can replay the trials without MPDs.
-    return dict(outcomes=screen['outcomes'], findings=screen['findings'], experiments=results,
-                bodies=[bodies[i] for i in sorted(retained)])
+    return dict(outcomes=screen['outcomes'], findings=screen['findings'], selected=screen.get('selected'),
+                experiments=results, bodies=[bodies[i] for i in sorted(retained)])
 
 
 if __name__ == '__main__':

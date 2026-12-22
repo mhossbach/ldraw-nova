@@ -1,24 +1,11 @@
-"""Screen rectangular plates using occupied seats, not the world's up direction."""
-from collections import Counter, defaultdict
-from functools import cache
+"""Plate-local geometry of matched seats. No assumed mounts, loads or strength."""
+from collections import Counter
 from itertools import product
-from math import hypot, isfinite
+from math import hypot
 
 import numpy as np
 
-from .collision import oriented_box
-from .common import jsonable
-
 RULE = 'design.cantilever'
-DEFAULT_SCORE = 2.0
-SIGNS = np.array(list(product((-1, 1), repeat=3)))
-
-
-def review_threshold(value):
-    value = float(value)
-    if not isfinite(value) or value < 0:
-        raise ValueError('cantilever score threshold must be finite and nonnegative')
-    return value
 
 
 def cross(a, b, c):
@@ -50,117 +37,62 @@ def distance(p, polygon):
     return min(segment(a, b) for a, b in edges)
 
 
-def envelope(profile, sites):
-    x, z = profile['x_studs']*10, profile['z_studs']*10
-    thickness = profile['height']
+def envelope(half, sites):
+    """A nominal pitch cell per occupied position, clipped at the body outline."""
+    x, z = half
     polygon = hull((max(-x, min(x, a+i)), max(-z, min(z, b+j)))
                    for a, b in {tuple(s['xz']) for s in sites}
                    for i, j in product((-10, 10), repeat=2))
     area = sum(a*d-b*c for (a, b), (c, d) in zip(polygon, polygon[1:] + polygon[:1]))/2
-    outside = 4*x*z-area
     arm, corner = max((distance(p, polygon), p) for p in product((-x, x), (-z, z)))
-    ratio = arm/thickness
-    return dict(hull_xz=polygon, body_half_xz=[x, z], unsupported_ldu2=outside,
-                outside_fraction=outside/(4*x*z), max_overhang_ldu=arm, thickness_ldu=thickness,
-                overhang_to_thickness=ratio, score=outside/(4*x*z)*ratio,
-                plate_point_ldu=[corner[0], 0, corner[1]])
+    return dict(hull_xz=polygon, unsupported_ldu2=4*x*z-area, max_overhang_ldu=arm,
+                farthest_corner_xz=list(corner))
 
 
-def dependent_component(start, excluded, roots, graph, active):
-    """None means a stud path to an existing mount bypasses the plate."""
-    seen, stack = {start}, [start]
-    while stack:
-        node = stack.pop()
-        if node in roots:
-            return None
-        for peer in graph[node] - seen - {excluded}:
-            if active(peer):
-                stack.append(peer)
-                seen.add(peer)
-    return seen
+def snapshot(half, sites):
+    metric = envelope(half, sites)
+    rows, edges, gaps = {}, [], {}
+    for axis, extent, coords in zip('xz', half, zip(*(s['xz'] for s in sites))):
+        rows[axis] = values = sorted(set(coords))
+        # Largest strip with no pitch cells anywhere across the plate, including interior gaps.
+        gaps[axis] = max(0, values[0]-10+extent, extent-values[-1]-10,
+                         *(b-a-20 for a, b in zip(values, values[1:])))
+        if len(values) == 1 and extent > 10 and abs(values[0]) == extent-10:
+            edges.append(('+' if values[0] > 0 else '-') + axis)
+    return dict(metric, occupied=len(sites), faces={face: sum(s['face'] == face for s in sites)
+                                                  for face in ('top', 'bottom')},
+                grades=Counter(s['grade'] for s in sites), rows_ldu=rows,
+                confined_to_edges=edges, max_empty_strip_ldu=gaps)
 
 
-def snapshot(profile, sites, roots, idx, graph, active, corners):
-    branches = set()
-    if roots:
-        for peer in {s['peer_index'] for s in sites} - roots:
-            if peer not in branches:
-                branch = dependent_component(peer, idx, roots, graph, active)
-                if branch:
-                    branches.update(branch)
-    supports = [s for s in sites if s['peer_index'] not in branches]
-    metric = envelope(profile, supports)
-    polygon = metric['hull_xz']
-    width = min(max(v)-min(v) for v in zip(*polygon))
-    planes = [0 if s['face'] == 'top' else profile['height'] for s in supports]
-    normal = planar = 0.
-    load = None
-    for node in sorted(branches):
-        for x, y, z in corners(node):
-            reach = max(0, min(planes)-y, y-max(planes))
-            arm = distance((x, z), polygon)
-            normal, planar = max(normal, reach), max(planar, arm)
-            candidate = (max(reach/width, arm/profile['height']), node, [x, y, z])
-            if load is None or candidate > load:
-                load = candidate
-    if load is not None:
-        _, node, point = load
-        metric['branch_load'] = dict(node=node, point_ldu=point)
-    return dict(metric, support_peers=sorted({s['peer_index'] for s in supports}),
-                basis='path_to_prior_mount' if roots else 'contact_envelope_only',
-                dependent_branch=sorted(branches), branch_planar_arm_ldu=round(planar, 4),
-                branch_normal_arm_ldu=round(normal, 4), attachment_width_ldu=width,
-                review_score=max(metric['score'], round(normal/width, 5), round(planar/profile['height'], 5)))
-
-
-def investigate(plate, sites, paths, steps, profile, graph, boxes, section_steps):
-    occ, idx = plate.occurrence, plate.index
-    matrix = np.array(occ.matrix.rows)
-    origin = np.array(jsonable(occ.position))
-    scope = paths[idx][:-1]
-    roots = {s['peer_index'] for s in sites if s['peer_step'] is not None and s['peer_step'] < steps[idx]}
-
-    @cache
-    def corners(node):
-        if boxes[node] is None:
-            return []
-        centre, axes, radii = boxes[node]
-        return np.round((centre-origin + (SIGNS*radii) @ axes.T) @ matrix, 4).tolist()
-
-    final = snapshot(profile, sites, roots, idx, graph, lambda _: True, corners)
-    history = []
-    for step in sorted(section_steps[scope]):
-        if step < steps[idx]:
-            continue
-        active = [s for s in sites if s['peer_step'] is not None and s['peer_step'] <= step]
-        if not active:
-            continue
-        state = snapshot(profile, active, roots, idx, graph,
-                         lambda n: paths[n][:-1] == scope and steps[n] <= step, corners)
-        presses = []
+def observe(plate, sites, path, step, profile):
+    occ = plate.occurrence
+    half = [profile['x_studs']*10, profile['z_studs']*10]
+    history, active = [], []
+    # All contacts added together are compared with the same previous hull.
+    changes = sorted({max(step, s['peer_step']) for s in sites if s['peer_step'] is not None})
+    for at in changes:
+        added = [i for i, s in enumerate(sites) if s['peer_step'] is not None and max(step, s['peer_step']) == at]
+        outside = []
         if history:
-            for s in active:
-                if s['peer_step'] == step:
-                    arm = distance(s['xz'], history[-1]['hull_xz'])
-                    if arm:
-                        x, z = s['xz']
-                        top = s['face'] == 'top'
-                        presses.append(dict(peer=s['peer'], arm_ldu=arm, point_ldu=[x, 0 if top else profile['height'], z],
-                                            direction=[0, 1 if top else -1, 0]))
-        if not history or presses or any(history[-1].get(k) != v for k, v in state.items()):
-            history.append(dict(step=step, press_outside_previous=presses, **state))
-    peak = max([final['review_score']] + [s['review_score'] for s in history] +
-               [p['arm_ldu']/profile['height'] for s in history for p in s['press_outside_previous']])
-    return dict(code=RULE, severity='warning', review_status='unreviewed_geometric_warning', section=occ.source_model.name, line=occ.source_line,
-                path=paths[idx], index=idx, ref=occ.reference, installed_step=steps[idx], mounts=sorted(roots),
-                message='A projection or dependent branch offers a lever arm. Consider hand support during assembly.',
-                sites=sites, section_stages=history, completed=final, peak_score=peak)
+            for i in added:
+                gap = distance(sites[i]['xz'], history[-1]['hull_xz'])
+                if gap:
+                    outside.append(dict(site=i, distance_ldu=gap))
+        active.extend(sites[i] for i in added)
+        history.append(dict(step=at, added_sites=added, outside_previous=outside, **snapshot(half, active)))
+    return dict(code=RULE, section=occ.source_model.name, line=occ.source_line, path=path,
+                index=plate.index, ref=occ.reference, installed_step=step, body_half_xz=half,
+                thickness_ldu=profile['height'], sites=sites, section_stages=history, completed=snapshot(half, sites))
 
 
-def analyse(plates, scene, contacts, paths, steps, regular, complete, threshold):
-    threshold = review_threshold(threshold)
+def analyse(plates, scene, contacts, paths, steps, regular, complete, selected=None):
+    # The isolated physics interpreter also uses the geometry functions above.
+    from .collision import oriented_box
+    from .common import jsonable
+
     counts, findings = Counter(), []
-    result = dict(rule=RULE, minimum_score=threshold, outcomes=counts, findings=findings)
+    result = dict(rule=RULE, outcomes=counts, findings=findings)
     if contacts is None or not plates:
         if plates:
             counts['contacts_not_checked'] = len(plates)
@@ -168,28 +100,15 @@ def analyse(plates, scene, contacts, paths, steps, regular, complete, threshold)
     unknown = [p for p in scene.occurrences if not complete(p)]
     lo = np.array([jsonable(p.bounds.min) for p in unknown])
     hi = np.array([jsonable(p.bounds.max) for p in unknown])
-    graph, boxes, links = defaultdict(set), {}, []
-    section_steps = defaultdict(set)
-    for item in scene.occurrences:
-        node = item.index
-        section_steps[paths[node][:-1]].add(steps[node])
-        boxes[node] = oriented_box(item, regular.get(item.occurrence.part_code.casefold()))
-        for own, peer, other, grade in contacts[node]:
-            if {str(own.kind), str(other.kind)} == {'stud', 'stud_receptacle'}:
-                graph[node].add(peer.index)
-                if str(own.kind) == 'stud':
-                    links.append(dict(stud=node, socket=peer.index, grade=grade, point=jsonable(own.position),
-                                      axis=jsonable(own.axis), features=[own.feature_id, other.feature_id]))
     result['incomplete_occurrences'] = len(unknown)
     for plate in plates:
         occ, idx = plate.occurrence, plate.index
-        matrix = np.array(occ.matrix.rows)
-        origin = np.array(jsonable(occ.position))
+        profile = regular[occ.part_code.casefold()]
         if unknown and ((lo <= np.array(jsonable(plate.bounds.max)) + 1).all(axis=1) &
                         (hi >= np.array(jsonable(plate.bounds.min)) - 1).all(axis=1)).any():
             counts['incomplete_connector_neighbourhood'] += 1
             continue
-        if boxes[idx] is None:
+        if oriented_box(plate, profile) is None:
             counts['non_rigid_transform'] += 1
             continue
         if not contacts[idx]:
@@ -199,23 +118,20 @@ def analyse(plates, scene, contacts, paths, steps, regular, complete, threshold)
             counts['unsupported_contact_kind'] += 1
             continue
         sites = []
+        matrix = np.array(occ.matrix.rows)
+        origin = np.array(jsonable(occ.position))
         for own, peer, _, grade in contacts[idx]:
             local = matrix.T @ (np.array(jsonable(own.position)) - origin)
             sites.append(dict(xz=np.round(local[[0, 2]], 4).tolist(), feature=own.feature_id,
                               face='top' if str(own.kind) == 'stud' else 'bottom', grade=grade,
                               peer=paths[peer.index], peer_index=peer.index, peer_step=steps[peer.index] if
                               paths[peer.index][:-1] == paths[idx][:-1] else None))
-        finding = investigate(plate, sites, paths, steps, regular[occ.part_code.casefold()], graph, boxes, section_steps)
-        if finding['peak_score'] > 0 and finding['peak_score'] >= threshold:
-            findings.append(finding)
-            counts['warning'] += 1
+        observation = observe(plate, sites, paths[idx], steps[idx], profile)
+        if any(s['max_overhang_ldu'] > 0 for s in [*observation['section_stages'], observation['completed']]):
+            findings.append(observation)
+            counts['projection'] += 1
         else:
-            counts['below_review_level'] += 1
-    if findings:
-        # Shared occurrence table: the probe can select a prefix without re-parsing or renumbering copies.
-        result['probe_scene'] = dict(frame='world_ldu', handling_axes='plate-local ±X ±Y ±Z', links=links,
-                                     bodies=[dict(index=p.index, path=paths[p.index], step=steps[p.index],
-                                                  ref=p.occurrence.reference, box=jsonable(boxes[p.index]),
-                                                  origin=jsonable(p.occurrence.position), matrix=p.occurrence.matrix.rows,
-                                                  complete=complete(p)) for p in scene.occurrences])
+            counts['no_projection'] += 1
+            if idx == selected:
+                result['selected'] = observation  # Inspection is not a new finding.
     return result

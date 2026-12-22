@@ -98,8 +98,8 @@ def lint_summary(lint, *, quiet=False):
                                  replacement=candidate['replacement']['ref'], caveats=candidate['caveats']))
     if examples:
         out['examples'] = examples
-    if examples or lint['coverage']['status'] != 'complete':
-        out['details'] = 'Use build --report FILE or lint PLAN for all placements, replacements and evidence.'
+    if examples or out.get('cantilever_outcomes', {}).get('projection') or lint['coverage']['status'] != 'complete':
+        out['details'] = 'Use build --report FILE or lint PLAN for placements, observations and evidence.'
     return out
 
 
