@@ -18,7 +18,7 @@ Many checking commands share these:
 | `--section NAME` | inspect only this FILE block and its dependency closure; indices become section-local |
 | `--colour CODE` | explicit inherited colour for a selected subassembly |
 | `--detail {summary,full}` | report detail (default summary; `inspect` defaults to full) |
-| `--contacts {auto,all,none}` | auto computes contacts for at most 500 physical placements; scope larger models |
+| `--contacts {auto,all,none}` | auto limits validation matching to 500 placements; build lint can match larger models separately |
 | `--limit` / `--offset` | rows shown (default 200) and first occurrence; never limits the checks |
 | `--max-instances` | physical expansion budget (default 100000) |
 | `--report FILE` | save the complete JSON report |

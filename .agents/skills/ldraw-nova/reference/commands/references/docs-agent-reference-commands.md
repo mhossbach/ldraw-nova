@@ -91,7 +91,7 @@ Build if needed, check geometry, render and compare BOMs in one folder
 - `--section`: Inspect only this FILE block and its dependency closure; indices become section-local
 - `--colour`: Explicit inherited colour for a selected subassembly
 - `--detail {summary,full}` (default summary)
-- `--contacts {auto,all,none}` (default auto): auto computes contacts for at most 500 physical placements; scope larger models to sections
+- `--contacts {auto,all,none}` (default auto): auto limits validation matching to 500 placements; build lint can match larger models separately
 - `--limit` (default 200): Maximum instance/contact/pair/component rows (does not limit checks)
 - `--offset`: First physical occurrence to display
 - `--max-instances` (default 100000): Physical expansion budget
@@ -311,7 +311,7 @@ Build a validated MPD from a JSON plan
 - `--force`: Replace an existing MPD after successful validation
 - `--no-lint`: Disable design suggestions after a successful build
 - `--detail {summary,full}` (default summary)
-- `--contacts {auto,all,none}` (default auto): auto computes contacts for at most 500 physical placements; scope larger models to sections
+- `--contacts {auto,all,none}` (default auto): auto limits validation matching to 500 placements; build lint can match larger models separately
 - `--limit` (default 200): Maximum instance/contact/pair/component rows (does not limit checks)
 - `--offset`: First physical occurrence to display
 - `--max-instances` (default 100000): Physical expansion budget
@@ -327,7 +327,7 @@ Check an MPD's source and, with --geometry, its assembly geometry
 - `--section`: Inspect only this FILE block and its dependency closure; indices become section-local
 - `--colour`: Explicit inherited colour for a selected subassembly
 - `--detail {summary,full}` (default summary)
-- `--contacts {auto,all,none}` (default auto): auto computes contacts for at most 500 physical placements; scope larger models to sections
+- `--contacts {auto,all,none}` (default auto): auto limits validation matching to 500 placements; build lint can match larger models separately
 - `--limit` (default 200): Maximum instance/contact/pair/component rows (does not limit checks)
 - `--offset`: First physical occurrence to display
 - `--max-instances` (default 100000): Physical expansion budget
@@ -630,7 +630,7 @@ Copy a visually reviewed study and placement plan for adaptation
 - `--section`: Inspect only this FILE block and its dependency closure; indices become section-local
 - `--colour`: Explicit inherited colour for a selected subassembly
 - `--detail {summary,full}` (default full)
-- `--contacts {auto,all,none}` (default auto): auto computes contacts for at most 500 physical placements; scope larger models to sections
+- `--contacts {auto,all,none}` (default auto): auto limits validation matching to 500 placements; build lint can match larger models separately
 - `--limit` (default 200): Maximum instance/contact/pair/component rows (does not limit checks)
 - `--offset`: First physical occurrence to display
 - `--max-instances` (default 100000): Physical expansion budget

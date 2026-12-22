@@ -37,7 +37,8 @@ def positive(value):
 
 def geometry_options(c, *, detail="full"):
     c.add_argument("--detail", choices=["summary", "full"], default=detail)
-    c.add_argument("--contacts", choices=["auto", "all", "none"], default="auto", help="auto computes contacts for at most 500 physical placements; scope larger models to sections")
+    c.add_argument("--contacts", choices=["auto", "all", "none"], default="auto",
+                   help="auto limits validation matching to 500 placements; build lint can match larger models separately")
     c.add_argument("--limit", type=positive, default=200, help="Maximum instance/contact/pair/component rows (does not limit checks)")
     c.add_argument("--offset", type=int, default=0, help="First physical occurrence to display")
     c.add_argument("--max-instances", type=positive, default=100000, help="Physical expansion budget")

@@ -9,7 +9,7 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 
 ## Automation contract
 
-- Reports are JSON. Exit **0**: the selected command/checks completed successfully. **1**: validation or coverage failed (or warnings under `--strict`). **2**: bad input, dependency, I/O, conversion, budget or execution failure.
+- Reports are JSON. Exit **0**: the selected command/checks completed successfully. **1**: validation or coverage failed (or warnings under `--strict`). **2**: bad input, dependency, I/O, conversion, execution budget or execution failure. Exhausting `lint --max-candidates` is advisory, not an exit 2.
 - Read `diagnostics`, `complete`, truncation flags and `physical_validity`, not just the exit code. `study` is informational (read `source_checks_passed`); `extract` can write a failing review artifact with exit 1; empty search results are a successful empty query.
 - `--report` writes a report in addition to stdout. Never pipe in a way that loses the first command's exit status; quote paths with spaces.
 
@@ -30,13 +30,13 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 - A failed build keeps the previous MPD and writes `NAME.draft.mpd` when the plan produced a model.
 - Stdout is a few kilobytes: `checks_passed`, errors with placement paths (and `separation`, `gap` or schema `pointer` + `example`), warnings grouped by code, geometry counts including appearance checks, and `next`. `--report` saves the full report including the per-placement `source_map` and connector `seats`.
 
-- Successful builds include advisory design lint. `--quiet` keeps estimated savings, counts and coverage; `--report FILE` includes every `lint.candidates` entry and its evidence. Check `lint.coverage`: incomplete or unavailable analysis does not change validation or the written MPD. `--no-lint` skips this stage.
+- Successful builds include advisory design lint. `--quiet` keeps estimated savings, counts and coverage; `--report FILE` includes every `lint.candidates` entry and its evidence. Check `lint.coverage`: incomplete or unavailable analysis does not change validation or the written MPD. `--no-lint` skips this stage. Above 500 placements, `--contacts auto` skips validation matching but lint can match separately. `--contacts none` withholds contact-dependent assessments.
 
 ## Inspect design lint
 
 `cantilever.findings` reports direct plate projections independently of merge `counts` and validation. In build reports use `lint.cantilever`. Check `outcomes`, `sites`, `section_stages` and `completed`. For [triage](../../review-and-deliver/SKILL.md#review-cantilever-warnings), use occurrence `index`, not list position. `--cantilever-index N` also returns a non-projecting assessed plate as `selected`. There is no risk score.
 
-An [optional probe](references/docs-agent-reference-cli.md#cantilever-screening) requires explicit `--mounts` and `--case` (`press`, `handling`, `both` or `final`). `lint FILE --cantilever-review RECORD` checks one saved review. `review_match: current` verifies geometry, not intended use. Preserve an applicable `review.status: reviewed_and_accepted`. Simulation results (`within_limits`, `limits_exceeded`, `inconclusive`) are evidence, not a design decision.
+An [optional probe](references/docs-agent-reference-cli.md#cantilever-screening) requires explicit `--mounts` and `--case` (`press`, `handling`, `both` or `final`). Check `stages[].trials[].case` in the record: without eligible presses `both` covers handling only. `lint FILE --cantilever-review RECORD` checks one saved review. `review_match: current` verifies geometry, not intended use. Preserve an applicable `review.status: reviewed_and_accepted`. Simulation results (`within_limits`, `limits_exceeded`, `inconclusive`) are evidence, not a design decision.
 
 `lint FILE` reads a plan, MPD or LDR without modifying it. It prints JSON and optionally writes `--report NEW_FILE` without overwriting an existing file. Both commands assess all eligible runs by default. Standalone `--max-candidates N` leaves remaining trials `unassessed`, without limiting plate screening. `optimization.recommended` lists one-based candidate numbers of disjoint runs (2–4 placements), catalogue pairs and stacks checked together. `design.merge-stack` reports `internal_seats_removed` separately from external occupied sites. Preserve intentional layers. `discovery.layout` describes recorded features, not installed engagements or physical fit. `parts_saved` estimates the selected batch only. Inspect `visual_impact`, `source_review`, `connector_coverage`, `optimization_coverage` and `assessment_coverage`.
 
