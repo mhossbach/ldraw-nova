@@ -26,7 +26,7 @@ def main():
     from ldraw_tools import common, design_lint as design, technic, workflow
 
     seconds, pairs, features = Counter(), Counter(), Counter()
-    in_candidate = False
+    phase = 'baseline'
     full_trials = fallbacks = 0
 
     def timed(function, field):
@@ -40,25 +40,25 @@ def main():
     original_pair = inspection._paired_contacts
 
     def paired(*args, **kwargs):
-        pairs['candidate' if in_candidate else 'baseline'] += 1
+        pairs[phase] += 1
         return original_pair(*args, **kwargs)
 
-    assess = design.assess
-
-    def candidate(*a, **kw):
-        nonlocal in_candidate, fallbacks
-        in_candidate = True
-        previous = full_trials
-        t = time.perf_counter()
-        try:
-            return assess(*a, **kw)
-        finally:
-            elapsed = time.perf_counter() - t
-            seconds['candidate'] += elapsed
-            if full_trials != previous and not args.reference:
-                seconds['fallback_candidates'] += elapsed
-                fallbacks += 1
-            in_candidate = False
+    def trial(function, label):
+        def measured(*positional, **kwargs):
+            nonlocal phase, fallbacks
+            phase = label
+            previous = full_trials
+            t = time.perf_counter()
+            try:
+                return function(*positional, **kwargs)
+            finally:
+                elapsed = time.perf_counter() - t
+                seconds[label] += elapsed
+                if full_trials != previous and not args.reference:
+                    seconds['fallback_candidates' if label == 'candidate' else 'fallback_joint'] += elapsed
+                    fallbacks += 1
+                phase = 'baseline'
+        return measured
 
     original_contacts = design.connection_contacts
     baseline_contacts = timed(original_contacts, 'repeated_baseline_contacts')
@@ -66,12 +66,12 @@ def main():
     original_inspect = design.inspect_connections
 
     def inspect_scene(*args, **kwargs):
-        inspect = original_inspect if in_candidate else baseline_inspect
+        inspect = baseline_inspect if phase == 'baseline' else original_inspect
         return inspect(*args, **kwargs)
 
     def contacts(*args, **kwargs):
         nonlocal full_trials
-        if in_candidate:
+        if phase != 'baseline':
             full_trials += 1
             return original_contacts(*args, **kwargs)
         return baseline_contacts(*args, **kwargs)
@@ -93,7 +93,7 @@ def main():
     def track_features(function):
         def compare(*args, **kwargs):
             if matching:
-                features['candidate' if in_candidate else 'baseline'] += 1
+                features[phase] += 1
             return function(*args, **kwargs)
         return compare
 
@@ -106,7 +106,10 @@ def main():
                                              track_features(inspection.connections_compatible)))
         stack.enter_context(patch.object(inspection, '_paired_contacts', paired))
         stack.enter_context(patch.object(design, 'inspect_connections', inspect_scene))
-        stack.enter_context(patch.object(design, 'assess', candidate))
+        stack.enter_context(patch.object(design, 'assess', trial(design.assess, 'candidate')))
+        # A simultaneous selection runs outside assess; it is not baseline validation.
+        if hasattr(design, 'combined_check'):
+            stack.enter_context(patch.object(design, 'combined_check', trial(design.combined_check, 'joint')))
         stack.enter_context(patch.object(design, 'connection_contacts', contacts))
         stack.enter_context(patch.object(workflow, 'analyze_geometry',
                                          timed(workflow.analyze_geometry, 'validated_geometry')))
