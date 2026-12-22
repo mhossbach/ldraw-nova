@@ -10,7 +10,7 @@ Full paper, §6, Figs. 4–5, Eqs. 6–8, limitations and Appendix A (Fig. 16). 
 
 Appendix A compares vertical and torque-driven separation. For the selected torque arrangement they varied brick size, overlap and hanging position over 70 cases, with three trials per case and 10 g increments. They fitted a common limiting friction term using moment balances and the largest retained weight. Their `T = 71.658 g × 9.8 m/s²` converts to **0.702 N per modeled friction contact point**, not per stud, not N/mm, and not the force to press in a brick. The shared capacity across different contact geometries is an assumption.
 
-**Implication:** vary the lever and support orientation, measure several steps, and distinguish demand from capacity. A seam reduction should not be taken as a strength improvement. Nova's screening score is not Luo's force reserve; it has no force units or load-distribution solve.
+**Implication:** vary the lever and support orientation, measure several steps, and distinguish demand from capacity. A seam reduction should not be taken as a strength improvement. Nova reports areas, contact positions and distances, not Luo's force reserve. It does not solve for load distribution.
 
 ### Waßmann and Weicker (2012), [Maximum Flow Networks for Stability Analysis of LEGO® Structures](https://doi.org/10.1007/978-3-642-33090-2_70)
 
@@ -45,4 +45,4 @@ Scope: [indexed abstract](https://api.openalex.org/works/https://doi.org/10.1109
 
 Nova uses **four numerical point constraints per matched seat**, not four physical friction elements. They resist motion in all directions. Their 1.6 mm radius and 2 ms solver time constant are modeling choices. The 0.5 mm illustrative opening limit disables a seat; there is no measured friction coefficient, shear release, snap-in curve or validated pull-off force. Dividing a literature force by this assumed gap would invent a stiffness. Neither milliseconds nor a friction capacity can be copied into an elastic spring law.
 
-Follow the [physical protocol](cantilever-calibration.md): measure relative motions below release first, then test release intervals separately. Replay the actual force history, backing and preload, check timestep and mass sensitivity, and hold out specimens, layouts and lever arms. Reject a parameter set that matches a single displacement but predicts the wrong failure mode. Keep Nomadic as a validation example rather than fitting to its warning count.
+Follow the [physical protocol](cantilever-calibration.md): measure relative motions below release first, then test release intervals separately. Replay the actual force history, backing and preload, check timestep and mass sensitivity, and hold out specimens, layouts and lever arms. Reject a parameter set that matches a single displacement but predicts the wrong failure mode. Keep Nomadic as a validation example rather than fitting to its projection count.

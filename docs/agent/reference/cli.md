@@ -12,29 +12,29 @@ Both commands assess all eligible candidates by default. Standalone `--max-candi
 
 ### Cantilever screening
 
-Read `cantilever` in standalone lint JSON or `lint.cantilever` in a successful build report. Warnings are per occurrence, not merge candidates. `--cantilever-score 2` is the standalone default; `0` returns every positive score. Check `outcomes` for skipped or unattached plates. `section_stages` records changes in section-local step order; `completed` includes installed neighbours across sections. Look at `press_outside_previous` **before** placing that step. `contact_envelope_only` means there was no unambiguous earlier mount. A support hull is not proof of rigidity.
+Read `cantilever` in standalone lint JSON or `lint.cantilever` in a successful build report. `findings` lists plates with a positive projection at any observed stage. No score or risk cutoff is used. Check `outcomes` for skipped plates. `sites` gives local X/Z, face, peer and grade. `section_stages` records direct attachment changes in local step order; `completed` includes contacts across sections. `added_sites` and `outside_previous[].site` index `sites` from zero. `distance_ldu` measures a new centre beyond the preceding hull, not applied force. Inspect the area outside (`unsupported_ldu2`), `max_overhang_ldu`, `max_empty_strip_ldu`, `confined_to_edges` and seat counts separately. A contact hull is not proof of rigidity.
 
-For a targeted experiment, choose a finding's `index` (not its list position) and agree on a fixture, loads and tolerances first. The following numbers illustrate the protocol; they are not LEGO specifications. The probe uses setup's isolated MuJoCo Python, not the normal hold checker.
+Use `lint FILE --cantilever-index N` to also inspect a non-projecting plate in `selected` without changing the findings. Use the occurrence index, not the list position. Omitted or unsupported plates do not become assessed by requesting them. [Measurement definitions](../../maintainers/cantilever.md).
+
+A targeted experiment is optional. Follow the [decision guide](../cards/review.md#review-cantilever-warnings). The example assumes plate 1, an independently clamped base 0 and a handling question. Substitute a credible setup; these values are not LEGO specifications. The probe uses setup's isolated MuJoCo Python, not the normal hold checker.
 
 ```sh
 ./ldraw-agent lint MODEL.plan.json --report screen.json
 bin/uv-tools/ldraw-mujoco/bin/python -m ldraw_tools.cantilever_probe screen.json \
-  --index 1 --records output/load-reviews --force-n 0.1 --release-mm 0.5 \
-  --max-mm 1 --max-deg 5 --max-gap-mm 0.25 \
-  --accept-reason 'For this display fixture, motion within these limits is acceptable.'
+  --index 1 --mounts 0 --case handling --records output/load-reviews \
+  --force-n 0.1 --release-mm 0.5 --max-mm 1 --max-deg 5 --max-gap-mm 0.25
 ./ldraw-agent lint MODEL.plan.json --cantilever-review PATH_PRINTED_BY_PROBE
 ```
 
-Check the [decision guide](../cards/review.md#review-cantilever-warnings) first. `--accept-reason` is conditional authorization, not a way to clear a warning. Omit it during exploration. An in-limit result without a reason stays inconclusive. Normal builds do not automatically read external records.
+Both `--mounts INDEX ...` and `--case` are required. `press` tests normal loads at new seats outside the fixture's preceding hull, `handling` tests plate-local ±X, ±Y and ±Z at plate and branch points across stages, `both` combines them, `final` tests completed handling only. These are presets, not a model of every grip or finger. If none fits, do not treat it as a test of your use case.
 
-The probe clamps the earlier direct mounts; use `--mounts INDEX ...` only with an explicit alternative fixture. It tests local ±X, ±Y and ±Z and any new off-support presses. Use only a trusted record for the intended conditions. Retain the report and record together. Inspect `review_status`:
+The probe prints a record path. Preserve it with the report. `--cantilever-review RECORD` explicitly checks one trusted record; normal builds never load it. `cantilever.review_match` is `current` or `stale`. A current record appears in `cantilever.review` **beside** the unchanged findings. Confirm loads, fixture and limits match your use before relying on its `status`:
 
-- `unreviewed_geometric_warning`: check intent and hand support. No automatic repair.
-- `reviewed_and_accepted`: retain the geometry and reason for these conditions; do not retry an edit.
-- `confirmed_mechanical_concern`: a specified **simulation** limit was exceeded; inspect trials, not just the label.
-- `inconclusive`: missing, uncertain or incomplete evidence, or no explicit acceptance rationale. Investigate before deciding.
+- `within_limits` or `limits_exceeded`: simulated comparisons, not a decision to accept or rebuild. Older `confirmed_mechanical_concern` meant a simulated limit breach only.
+- `reviewed_and_accepted`: an explicit `--accept-reason TEXT` authorized acceptance within the specified conditions. Omit this option during exploration. Keep an applicable acceptance.
+- `inconclusive`: missing cases, potential contacts or an unsuitable fixture. Do not treat this as approval.
 
-An identical probe reuses its record. Changed conditions require another run; `review_match: stale` means the supplied record does not apply. Records do not suppress validation, modify the model or replace whole-model review. [Assumptions and illustrated results](../../../bench/design-lint/cantilever.md)
+Changing the case, loads, fixture, limits or rationale requires another probe. Identical requests reuse their record. Prior version 2 records can still be checked; new runs use version 3. A record does not suppress validation or replace whole-model review. [Assumptions and illustrated results](../../../bench/design-lint/cantilever.md)
 
 ### Rectangular merges
 
@@ -42,7 +42,7 @@ Run `./ldraw-agent lint MODEL.plan.json` or `./ldraw-agent lint MODEL.mpd` for J
 
 | Status | How to use it |
 |---|---|
-| `accepted` | Well-supported suggestion. Inspect the removed seam and decide whether the larger part suits the design. |
+| `accepted` | Met the rule's checks, not an approved edit. Inspect the removed seam and decide whether the larger part suits the design. |
 | `conditional` | Suggestion requiring review. Read `caveats`, the report’s `caveat_descriptions` and the per-copy site or collision evidence. |
 | `rejected` | The proposal crosses an observed construction boundary, changes engagements or introduces a measured body collision. Read `reason`. |
 | `unassessed` | The available evidence or assessment budget prevented a decision. |

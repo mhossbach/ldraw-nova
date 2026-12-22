@@ -34,7 +34,9 @@ What each `./ldraw-agent` workflow writes, how it reuses or replaces output, and
 
 ## Inspect design lint
 
-`cantilever.findings` is independent of merge `counts` and validation. In build reports use `lint.cantilever`. Check `outcomes` for missing evidence. `--cantilever-score 0` shows every positive score. For [triage](../../review-and-deliver/SKILL.md#review-cantilever-warnings), select the exact occurrence `index`, not the list position. The [probe workflow](references/docs-agent-reference-cli.md#cantilever-screening) describes the isolated MuJoCo command and test limits. `lint FILE --cantilever-review RECORD` checks one explicitly selected review. A current `reviewed_and_accepted` record applies only for its intended conditions; preserve it. `unreviewed_geometric_warning`, `confirmed_mechanical_concern` (simulation only) and `inconclusive` do not authorize an automatic edit.
+`cantilever.findings` reports direct plate projections independently of merge `counts` and validation. In build reports use `lint.cantilever`. Check `outcomes`, `sites`, `section_stages` and `completed`. For [triage](../../review-and-deliver/SKILL.md#review-cantilever-warnings), use occurrence `index`, not list position. `--cantilever-index N` also returns a non-projecting assessed plate as `selected`. There is no risk score.
+
+An [optional probe](references/docs-agent-reference-cli.md#cantilever-screening) requires explicit `--mounts` and `--case` (`press`, `handling`, `both` or `final`). `lint FILE --cantilever-review RECORD` checks one saved review. `review_match: current` verifies geometry, not intended use. Preserve an applicable `review.status: reviewed_and_accepted`. Simulation results (`within_limits`, `limits_exceeded`, `inconclusive`) are evidence, not a design decision.
 
 `lint FILE` reads a plan, MPD or LDR without modifying it. It prints JSON and optionally writes `--report NEW_FILE` without overwriting an existing file. Both commands assess all eligible pairs by default. Standalone `--max-candidates N` leaves any remaining pairs `unassessed`.
 

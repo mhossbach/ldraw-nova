@@ -1,6 +1,6 @@
 # Choosing a local fixture for a large assembly
 
-Use this when the load is local but the installed assembly is too large for the [standard probe](../agent/reference/cli.md#cantilever-screening), or the first installation step is not a credible fixture. The [Nomadic experiment](../../bench/design-lint/nomadic.md) is a benchmark, **not** a new automatic acceptance path. It leaves the normal 100-body guard intact.
+Use this when the load is local but the installed assembly is too large for the [standard probe](../agent/reference/cli.md#cantilever-screening), or the relevant reaction is not a rigid clamp. [Nova's `local_branch` helper](../../ldraw_tools/cantilever_fixture.py) requires an explicit target and backing. The [Nomadic experiment](../../bench/design-lint/nomadic.md) uses it as a benchmark, **not** an automatic acceptance path. It leaves the normal 100-body guard intact.
 
 ## First identify the reaction
 

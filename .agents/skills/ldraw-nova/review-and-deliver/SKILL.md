@@ -30,7 +30,7 @@ Look at the model, check it physically with MuJoCo, then finalize and hand over 
 
 ## Review lint suggestions
 
-Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The merge rule covers adjacent pairs of plain rectangular bricks, plates and tiles. Plate projection warnings are separate.
+Each successful `build` checks the whole plan for design suggestions. Read its lint summary after structural changes and before finalizing. The merge rule covers adjacent pairs of plain rectangular bricks, plates and tiles. Plate projections are separate. `accepted` means the merge met the rule's checks, not that the edit is desirable.
 
 - Evaluate both `accepted` and `conditional` suggestions in the installed model. For conditional suggestions, inspect the connector or collision caveats for each affected copy. Apply worthwhile changes to the plan or generator, rebuild, and rerun review on the edited construction.
 - Keep module anchors. When a finding includes `source_review`, preserve the named seats, review the suggested target paths and selectors, and compare the affected placements after rebuilding.
@@ -39,10 +39,10 @@ Each successful `build` checks the whole plan for design suggestions. Read its l
 
 ## Review cantilever warnings
 
-1. Check `lint.cantilever.findings` in the build report. Compare `section_stages` with `completed`. Separate plate projection, dependent attachments and `press_outside_previous`. A cap is not necessarily a brace. Trace a path around the plate to the actual holding point; a tiny fitting apparently carrying the rest of the model usually means an inverted fixture.
-2. Investigate when a later press lands beyond support, a tall or projecting branch will be gripped, the builder reported trouble, or the consequences justify it. Check the stage **before** the press with the insertion normal; for handling use the completed branch, lever height and both lateral signs. Do not equate a geometric score with strength or apply a default force as fact.
+1. Locate `lint.cantilever.findings` by occurrence path and step. Compare `sites`, `section_stages` and `completed`. `outside_previous` locates new seats beyond the previous contact hull, not a measured force. Check both faces. A cap is not necessarily a brace.
+2. You decide whether to investigate. A decorative projection or temporary overhang backed by a finger can be acceptable without testing. Document why. For a reported problem, inaccessible press or exposed grip, inspect the actual sequence. If probing, choose `--case press` for the stage before insertion, `final` for completed handling, `handling` for handling across stages or `both` for handling and presses. Choose relevant forces and `--mounts` explicitly.
 3. Describe where the reaction comes from. Do not clamp every nearby piece, assume an earlier mate is fixed, or cut a second route to the parent. If the standard probe's fixture is implausible, do not accept its result. See the [probe contract](../reference/cli-contracts/SKILL.md#inspect-design-lint) and `docs/maintainers/cantilever-local.md` in the checkout.
-4. Agree on limits first. Keep stable geometry when all relevant cases are within bounds and the evidence supports that scope. Save the original report, test settings, reason and record **outside** the review bundle. Apply `lint FILE --cantilever-review RECORD`; if current and accepted for the same conditions, stop. A fresh build does not automatically load the record. A simulated concern is not proof of failure; missing contacts, uncertain loading, unknown sequence or boundary-sensitive outcomes are inconclusive.
+4. Agree on limits first. You decide whether the construction is acceptable for the intended use; the simulation only measures the chosen fixture. Save the original report, test settings, reason and record **outside** the review bundle. Apply `lint FILE --cantilever-review RECORD`; if current and accepted for the same conditions, stop. A fresh build does not automatically load the record. A simulated concern is not proof of failure; missing contacts, uncertain loading, unknown sequence or boundary-sensitive outcomes are inconclusive.
 5. Request a real test when assembly feel, actual release, wear or safety matters, or when the model disagrees with a physical observation. See `docs/maintainers/cantilever-calibration.md`. Do not repair a model merely to clear lint.
 
 ## Look at the model

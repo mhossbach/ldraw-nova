@@ -66,8 +66,8 @@ export LDRAW_ANNOTATOR_DB="$PWD/data/ldraw-info.db"
 
    `build` prints errors with the placements they concern, warnings grouped by code, and the next step. A failing build leaves `ai-NAME.draft.mpd`; `review --draft` renders it. Fix the first error and rebuild ([fix-build-errors](fix-build-errors/SKILL.md)).
 5. **Review** with the same command once `build` passes (`--draft` only matters while checks fail). Open the previews, compare them with the brief, and look closely at every placement a warning names.
-   - After structural changes and before finalizing, [review design lint](review-and-deliver/SKILL.md#review-lint-suggestions) from a successful `build`. Check coverage and inspect `accepted` and `conditional` suggestions in context (`build PLAN --report FILE` includes every candidate and its evidence). Edit the plan or generator, then rebuild and review. Keep intentional seams or pairs needed for strength, assembly order or motion; note the placements and reason. Findings need not reach zero.
-   - [Screen cantilevers](review-and-deliver/SKILL.md#review-cantilever-warnings) separately. Prioritize a later press on an unsupported row or a tall branch exposed to handling. Keep accepted geometry and its review record for the same conditions. A passing gravity hold does not test clutch under a press.
+   - After structural changes and before finalizing, [review design lint](review-and-deliver/SKILL.md#review-lint-suggestions) from a successful `build`. Check coverage and inspect `accepted` and `conditional` suggestions in context (`build PLAN --report FILE` includes every candidate and its evidence). `accepted` is a rule result, not approval to edit. Rebuild and review any edits. Keep intentional seams or pairs needed for strength, assembly order or motion; note the placements and reason. Findings need not reach zero.
+   - [Inspect plate projections](review-and-deliver/SKILL.md#review-cantilever-warnings) in context. A decoration or temporary overhang can be fine. You choose whether to test, the loads and supports, and whether to keep the design. Retain accepted geometry and evidence under unchanged conditions. A passing gravity hold does not test clutch under a press.
    - Every geometry iteration: `review PLAN --no-render` for fast MuJoCo interference checks. After mounting a section, check its parent too.
    - Stability doubts: `review PLAN --mujoco`. On a failed hold, open the reported xray mosaic and close-ups, locate the moving copies, repair the plan and rerun.
 6. **Soften vehicle silhouettes** (mandatory for every car, truck, plane, spacecraft, ship…): where the subject is rounded, replace blocky straight-edged bricks with curves mounted by SNOT ([vehicles](design-models/vehicles/SKILL.md)).
@@ -133,7 +133,7 @@ Plans, generators, logs, manifests, BOMs, check reports and review bundles are i
 | `search parts 'slope 45 2 x 2'` | find part numbers by description |
 | `part CODE` | origin, body size, studs and sockets by face |
 | `build PLAN` | build and check; `--quiet` prints one line, `--report FILE` saves the complete report |
-| `lint FILE` | inspect rectangular merges, plate projections and step-specific pressure witnesses without changing the model |
+| `lint FILE` | inspect rectangular merges, plate projections and step-specific attachments without changing the model |
 | `review PLAN --outdir DIR` | build, check, render previews and compare BOMs; `--draft` renders a failing model |
 | `colours QUERY` | colour codes by name |
 
