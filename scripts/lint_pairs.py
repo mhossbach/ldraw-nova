@@ -236,11 +236,36 @@ def interfaces(features, pose):
                     tuple(np.round(rotation @ xyz(f.axis), 3)), repr(f.profile)) for f in features)
 
 
+def period(view, ports):
+    """Only collapse yaw symmetries that preserve all six maps and raw interfaces."""
+    other = view
+    for turn in (1, 2):
+        other = other.rotated()
+        if not np.array_equal(view.origin, other.origin) or view.top.shape != other.top.shape:
+            continue
+        if not all(np.allclose(getattr(view, side), getattr(other, side), rtol=0, atol=1e-6)
+                   for side in ('top', 'bottom', 'front', 'back', 'left', 'right')):
+            continue
+        if interfaces(ports, (view.code, turn, 0)) == interfaces(ports, (view.code, 0, 0)):
+            return turn
+    return 4
+
+
+def relative_key(a, b, target, symmetry):
+    """Express the other member and the target in a's frame, independent of the chosen cut."""
+    code, turn, at = a
+    def local(pose, period):
+        name, yaw, pos = pose
+        return name, (yaw-turn) % period, tuple(TURNS[turn].T @ (np.asarray(pos)-at))
+    return code, local(b, 4), local(target, symmetry)
+
+
 def build(parts, codes):
+    codes = sorted(set(codes))
     counts = Counter(library=len(parts.by_code), scoped=len(codes))
     read = mesh_reader(parts)
     views = []
-    for code in sorted(codes):
+    for code in codes:
         v = view(code, read(code))
         if v is not None:
             for _ in range(4):
@@ -257,15 +282,25 @@ def build(parts, codes):
         hashes[code] = fingerprint(g)
         coverage[code] = str(g.connection_metadata.coverage)
         ports[code] = g.connections
+    targets = {r['target'][0] for r in rules}
+    symmetry = {v.code: period(v, ports[v.code]) for v in views if v.turn == 0 and v.code in targets
+                and coverage[v.code] == 'complete'}
+    unique = {}
+    counts['verified_poses'] = len(rules)
     for r in rules:
         a, b, t = (r[k] for k in ('left', 'right', 'target'))
+        turns = symmetry.get(t[0], 4)
+        key = min(relative_key(a, b, t, turns), relative_key(b, a, t, turns))
+        if key in unique:
+            continue
+        unique[key] = r
         old, new = interfaces(ports[a[0]], a) + interfaces(ports[b[0]], b), interfaces(ports[t[0]], t)
         layout = ('incomplete' if any(coverage[p[0]] != 'complete' for p in (a,b,t)) else
                   'matching' if old == new else 'different')
         r.update(layout=layout, removed=(old-new).total(), added=(new-old).total())
         counts[layout] += 1
     return dict(schema=1, reader=version('pyldraw3'), pitch_ldu=1, depth_tolerance_ldu=DEPTH,
-                counts=dict(counts), fingerprints=hashes, pairs=rules)
+                counts=dict(counts), fingerprints=hashes, pairs=list(unique.values()))
 
 
 def encode(catalogue):
