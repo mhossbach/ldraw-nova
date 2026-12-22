@@ -22,6 +22,7 @@ from ldraw_tools.lint_catalogue import TURNS, fingerprint
 SCOPE = {'Brick', 'Plate', 'Tile', 'Slope', 'Wedge', 'Wing', 'Bracket', 'Panel', 'Arch'}
 GRID = 0.05  # LDU: snap near-integral catalogue extrema, not installed poses
 DEPTH = 0.25  # LDU: maximum sampled surface deviation
+EDGE = 2  # LDU: corner breaks at the disappearing seam, checked separately
 
 
 def xyz(v):
@@ -109,7 +110,7 @@ class View:
 
     def key(self, sl):
         # Hash the three silhouettes that concatenate along the join axis.
-        return (self.left.shape, len(self.top[sl]), *(np.packbits(np.isfinite(m[sl])).tobytes()
+        return (self.left.shape, len(self.top[sl]), *(np.packbits(np.isfinite(m[sl][EDGE:-EDGE])).tobytes()
                                                      for m in (self.top, self.front, self.back)))
 
 
@@ -136,8 +137,25 @@ def matches(a, b):
 
 
 def fits(part, target, sl):
-    return (matches(part.front, target.front[sl]) and matches(part.back, target.back[sl])
-            and (matches(part.top, target.top[sl]) or matches(part.bottom, target.bottom[sl])))
+    interior = slice(EDGE, -EDGE)
+    return (matches(part.front[interior], target.front[sl][interior])
+            and matches(part.back[interior], target.back[sl][interior])
+            and (matches(part.top[interior], target.top[sl][interior])
+                 or matches(part.bottom[interior], target.bottom[sl][interior])))
+
+
+def close_seam(surface, expected, x):
+    """Allow filling small edge breaks only where the target continues BOTH shoulders."""
+    band = slice(x-EDGE, x+EDGE)
+    count = 0
+    for edge in (slice(EDGE), slice(-EDGE, None)):
+        old, new = surface[band, edge], expected[band, edge]
+        fill = ((old > new+DEPTH) & (np.isinf(old) | (old <= new+1))
+                & np.isclose(new, surface[x-EDGE-1, edge], atol=DEPTH, rtol=0)
+                & np.isclose(new, surface[x+EDGE, edge], atol=DEPTH, rtol=0))
+        count += int(fill.sum())
+        old[fill] = new[fill]
+    return count
 
 
 def seam_points(join):
@@ -162,10 +180,17 @@ def verify(a, b, target):
     join = (a.right <= GRID) & (b.left <= GRID)
     if not join.any():
         return None
-    # Permit a cavity on only one face. Require its outer rim, and never
-    # excuse changed raised detail (e.g. studs) as an upper recess.
     top = np.vstack((a.top, b.top))
     bottom = np.vstack((a.bottom, b.bottom))
+    seam_changes = close_seam(top, target.top, a.width)
+    for side in ('front', 'back'):
+        surface = np.vstack((getattr(a, side), getattr(b, side)))
+        expected = getattr(target, side)
+        seam_changes += close_seam(surface, expected, a.width)
+        if not matches(surface, expected):
+            return None
+    # Permit a cavity on only one face. Require its outer rim, and never
+    # excuse changed raised detail (e.g. studs) as an upper recess.
     upper = ~np.isclose(top, target.top, rtol=0, atol=DEPTH)
     lower = ~np.isclose(bottom, target.bottom, rtol=0, atol=DEPTH)
     if upper.any() and lower.any():
@@ -178,7 +203,7 @@ def verify(a, b, target):
         return None
     return dict(left=a.pose(), right=b.pose(a.width), target=target.pose(), seam_x=a.width,
                 samples=seam_points(join), contact_samples=int(join.sum()),
-                top_changed=int(upper.sum()), bottom_changed=int(lower.sum()))
+                top_changed=int(upper.sum()), bottom_changed=int(lower.sum()), seam_changes=seam_changes)
 
 
 def search(views, counts):
