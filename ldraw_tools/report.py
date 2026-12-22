@@ -88,7 +88,9 @@ def lint_summary(lint, *, quiet=False):
         plan = lint['optimization']
         out['optimization'] = {key: plan[key] for key in
                                ('original_parts', 'parts_saved', 'resulting_parts', 'percent_saved', 'visual_review')}
-        out['optimization']['edits'] = len(plan['recommended'])
+        conditional = [c for c in lint['candidates'] if c.get('selected') and c['status'] == 'conditional']
+        out['optimization'].update(edits=len(plan['recommended']), conditional_edits=len(conditional),
+                                   conditional_parts_saved=sum(c['parts_saved'] for c in conditional))
         out['optimization_coverage'] = {key: lint['optimization_coverage'][key]
                                         for key in ('supported', 'unsupported')}
         if not quiet:

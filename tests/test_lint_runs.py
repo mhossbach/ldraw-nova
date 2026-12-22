@@ -76,6 +76,49 @@ def test_tiger_run(tmp_path, official, n, savings):
     assert lint_summary(report, quiet=True)['optimization']['parts_saved'] == savings
 
 
+def test_selected_runs_leave_installed_plates_intact(tmp_path, official, monkeypatch):
+    # Four end-held plates on a rail, and one independent pair of slopes.
+    module = strip(2)
+    module['steps'][0].append(row('rail', '3710', [190, 0, 0], yaw=90))
+    module['steps'][1].extend(row(f'p{i}', '3023b', [200, -8, 20*i-30]) for i in range(4))
+    path = plan_file(tmp_path/'mixed.json', module)
+    report = design.lint(path, official)
+    assert report['rule'] == 'design.merge-runs'
+    assert {tuple(p['id'] for p in c['placements']) for c in selected(report)} == {
+        ('p0', 'p1', 'p2', 'p3'), ('s0', 's1')}
+    assert report['optimization']['combined']['occupied_sites'] == 6
+    screen = report['cantilever']
+    assert [(f['index'], f['completed']['max_overhang_ldu']) for f in screen['findings']
+            if f['installed_step'] == 2] == [(i, 20) for i in range(4, 8)]
+    for quiet in (True, False):
+        summary = lint_summary(report, quiet=quiet)
+        assert summary['cantilever_outcomes'] == {'projection': 5, 'no_projection': 1}
+        plan = summary['optimization']
+        assert (plan['edits'], plan['parts_saved']) == (2, 4)
+        assert (plan['conditional_edits'], plan['conditional_parts_saved']) == (1, 1)
+    limited = design.lint(path, official, max_candidates=1)
+    assert limited['budget_exhausted'] and limited['cantilever'] == screen
+    assert design.lint(path, official, reference=True) == report
+
+    # Simulate one lost seat only when both targets are installed. This exercises
+    # joint conflict recovery even without the optional wider slope shadows.
+    original = design.trial_neighbourhood
+
+    def lose_seat(index, changed, trials, regular, reference):
+        after, collisions, remote = original(index, changed, trials, regular, reference)
+        for i, item in trials.items():
+            if len(trials) == 2 and item.occurrence.part_code == '3020':
+                after[i].pop()
+        return after, collisions, remote
+
+    monkeypatch.setattr(design, 'trial_neighbourhood', lose_seat)
+    revised = design.lint(path, official)
+    assert revised['optimization']['conflicts'] == 1
+    assert revised['optimization']['combined']['status'] == 'checked'
+    assert revised['optimization']['parts_saved'] == 3
+    assert revised['cantilever'] == screen
+
+
 def test_roof_preserves_authored_seats(official):
     report = design.lint(ROOT/'examples/recipes/roof-slope-row.plan.json', official)
     assert len(report['candidates']) == 3
