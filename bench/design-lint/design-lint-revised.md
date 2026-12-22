@@ -1,5 +1,7 @@
 # Rectangular merge suggestions after the policy revision
 
+**Scope:** this is the frozen two-member comparison. The [integrated run evaluation](integration.md) covers all current alternatives, selections and savings. The ledger below still selects only rectangular pairs; its row numbers are not general candidate IDs.
+
 The revised rule offers **452 suggestions from 489 candidates**. Of these, **113** have well-supported connector and collision evidence and **339** need further review. The previous version offered 139 suggestions. All 15 previous rejections remain rejected. The revised rule also identifies 22 proposals that would join separate assemblies within a construction step or installed section. The [candidate ledger](design-lint-revised-candidates.csv) gives the old and new decisions, caveats, replacement and source locations for every pair.
 
 ## How to read a suggestion

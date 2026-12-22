@@ -53,6 +53,8 @@ Every measured projection here is temporary. Original #117/#118 no longer flag: 
 
 All three passed baseline validation, not a strength test. The archived R1 build report separately records that whole-model interference stopped the final hold. Each file had five incomplete connector occurrences. For original / R1 / R2A respectively: **229 / 211 / 210** occurrences; **62 / 52 / 51** eligible plates; **24 / 22 / 21** withheld near incomplete metadata; **34 / 25 / 22** with no projection and **4 / 5 / 8** with projections. The previous score produced 6 / 2 / 8 warnings of different kinds. No warning was converted into a mechanical acceptance.
 
+**Integrated run comparison.** With the original shadows, the optimizer found 24 / 15 / 14 alternatives. Five per edition were unassessed (`incomplete_peer_connectors`). The disjoint selections estimate 13 / 4 / 4 fewer installed parts, including 11 / 2 / 2 from conditional candidates. No replacement was applied. Plate observations, retained bodies and experiment results matched the archive exactly. [Connector investigation](../../docs/maintainers/design-lint-connectors.md) · [Integrated evaluation](integration.md)
+
 ## Local MuJoCo experiment — uncalibrated
 
 The ordinary probe refuses components over 100 bodies. Instead of clamping the fragile post tops, we retained all stud paths from each plate back to its `3035` deck, including the posts and trim. The only removed edges are on the deck (36 for A, 50 for B). [Cut selection and limitations](../../docs/maintainers/cantilever-local.md).
