@@ -1,5 +1,7 @@
 # Rectangular merge lint performance
 
+**Historical pair-only measurements.** This predates automatic build lint, shared build snapshots and joint selection. The 100-candidate default below is not the current CLI default. See [current measurements](expansion.md#runtime-and-memory) and the [CLI contract](../../docs/agent/reference/cli.md#design-lint).
+
 The optimized rule produced byte-identical diagnostic JSON on all seven evaluation inputs. On Copper Bean it assessed all 429 candidates in **21.58 s** including library acquisition and serialization, compared with **1,391.73 s** in the original implementation. Of the optimized total, **2.87 s** was candidate assessment and **17.65 s** was baseline geometry validation. The result contained 130 accepted and 299 unassessed candidates, with no budget exclusions.
 
 ## What runs once

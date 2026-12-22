@@ -1,5 +1,7 @@
 # When can Nova relax rectangular merge verification?
 
+**Historical policy experiment.** These alternative predicates are benchmark controls, not runtime rules. See the [frozen comparison](design-lint-revised.md) and [current implementation](../../docs/maintainers/design-lint-review.md).
+
 **The connector check stops too early. The collision check still matters.** All 276 Copper Bean proposals reported as `unverified_mating_site` failed the same test on the original construction. A matched neighbour was outside the linter’s list of plain rectangles. A hypothetical trial preserved the measured connector evidence in 250 cases. The other 26 lost confidence. All 276 had an unresolved collision envelope, including the 250 with equivalent connectors. Relaxing connector verification alone adds **zero suggestions** across the seven models.
 
 **The shared-support requirement misses some plausible improvements.** A step-local path through plain parts with two confirmed stud seats on every link recovers one particularly clear example. Two black chassis plates in the pickup can be combined underneath the body, preserving 32 confirmed sites. Allowing other part families on the path adds eight Copper Bean paving pairs. All eight paths use the 32×32 baseplate, and each merge removes a paving joint. The evidence supports different conclusions about the usefulness of those suggestions.

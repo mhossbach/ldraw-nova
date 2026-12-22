@@ -1,5 +1,7 @@
 # Rectangular merge suggestions in attachment-based plans
 
+**Historical rectangular-pair study.** The source-binding controls remain useful. For current selection, coverage and costs see [the expanded evaluation](expansion.md).
+
 Copper Bean’s original plan now produces 101 well-supported suggestions, 318 conditional suggestions and 10 rejections. All 429 candidates received a decision. The absolute-placement control has the same physical evidence. Six of the model’s 1,022 occurrences have incomplete connector metadata, so both builds still report partial coverage. The 10 rejections would join separate assemblies at the candidate’s build step.
 
 ## Which dependencies matter

@@ -1,5 +1,7 @@
 # Design lint in the build workflow
 
+**Historical first build integration.** This study measured the rectangular rule alone. For the current summary and contact coverage see the [CLI contract](../../docs/agent/reference/cli.md#design-lint).
+
 A successful `ldraw-agent build` writes the validated MPD and evaluates `design.merge-rectangular` on the in-memory model. The build summary includes counts for all four outcomes, at most one example of each suggestion status, and coverage. The complete build report includes the source placements, replacement transforms and per-copy evidence. Both build and standalone lint assess all eligible proposals by default. Standalone `--max-candidates N` remains available for a bounded investigation. [CLI contract](../../docs/agent/reference/cli.md#design-lint)
 
 ## What is reused

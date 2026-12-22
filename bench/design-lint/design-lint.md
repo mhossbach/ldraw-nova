@@ -1,6 +1,6 @@
 # Rectangular merge lint, first increment
 
-The measurements here describe the first implementation. See the [revised rule and evaluation](design-lint-revised.md) for the current behaviour and the [performance report](design-lint-performance.md) for the introduction of the indexed evaluator.
+**Historical first implementation.** See the [performance report](design-lint-performance.md) for the indexed evaluator, the [revised rule](design-lint-revised.md) for the frozen pair comparison and the [review guide](../../docs/maintainers/design-lint-review.md) for current behavior.
 
 Run the optional command on an authored plan to get edit locations in the declaring JSON files. An LDR or MPD gives locations in the supplied LDraw source.
 
