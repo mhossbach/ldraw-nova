@@ -1,5 +1,7 @@
 # Finding two-part replacements from the LDraw library
 
+**Historical schema 1 study at `9c65ec17`.** The [final bounded expansion](expansion.md) supersedes the dimensions, cut restrictions, catalogue statistics and timings below. Use this revision for the original figures. The current generator also finds plain stacks, and the replay commands use the catalogue of the checked-out revision.
+
 **The offline survey recovered all 70 reviewed pair-size combinations and found 271 more source/target combinations.** That is coverage of a positive control, not a precision estimate. In the seven-model study, only 14 of 182 additional proposals entered the joint selection. All 14 need review. On the original SS Nomadic, the optimizer independently selected all 14 inverted-curve replacements found in both revised ships.
 
 The [generator](../../scripts/lint_pairs.py) knows neither the models nor the reviewed equivalences. It proposes poses, not edits. The [lookup](../../ldraw_tools/lint_catalogue.py) supplies those poses to [the existing optimizer](../../ldraw_tools/design_lint.py). No model, shadow, connector registry, mechanical test or plate-screen rule changed. The comparison point is `4bf9817a` on the same branch, with the [original shadows](../../docs/maintainers/design-lint-connectors.md) (`a4a5fb7d`).

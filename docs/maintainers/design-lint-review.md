@@ -8,7 +8,7 @@
 
 | Owner | What it does | What it does not establish |
 |---|---|---|
-| [Design lint](../../ldraw_tools/design_lint.py) | Compares reviewed runs and sampled catalogue pairs, selects a disjoint batch and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
+| [Design lint](../../ldraw_tools/design_lint.py) | Compares reviewed runs, sampled pairs and plain stacks, selects a disjoint batch and measures plate projections during assembly and at completion. | Whether to remove a seam, add a support or run a test. |
 | [Nova framework](../../ldraw_tools/cantilever_fixture.py) | Provides matched contacts, occurrence paths, box proxies, fixture-relative return paths, local extraction and [review identity](../../ldraw_tools/cantilever_review.py). | Which part is held or whether a graph path is strong enough. |
 | [Optional MuJoCo probe](../../ldraw_tools/cantilever_probe.py) | Applies specified loads to a chosen fixture; reports motion, rotation, separation, release and comparisons with supplied limits. | Actual clutch force, safe handling or physical acceptance. The normal rigid-link gravity hold is a different test. |
 | [Agent](../agent/cards/review.md#review-cantilever-warnings) | Checks intent, assembly access and use. Chooses whether to investigate, the case, backing, force and tolerances, whether a physical test is needed, and whether to keep the construction. | A finding count is not a quality target. A decoration or temporary projection can be kept without a simulation. |
@@ -19,12 +19,12 @@
 
 ### Consolidation
 
-1. [Run discovery](../../ldraw_tools/lint_runs.py) groups section-local rows and enumerates contiguous windows of two to four reviewed plain bricks, plates, tiles, five straight slope families and the 11477/15068 curved family. The historical pair iterator filters the same discovery, not a second algorithm. [Catalogue lookup](../../ldraw_tools/lint_catalogue.py) adds previously uncovered source pairs by relative pose. The [offline generator](../../scripts/lint_pairs.py) is not a runtime dependency.
-2. Check authorship, step, colour, dependencies, occupied sites, endpoint poses and collision evidence across every installed copy. [Appearance checks](../../ldraw_tools/lint_appearance.py) compare admitted exterior profiles and studs, then sample visibility of removed seams. `low_risk` is visual, not mechanical. A visible seam can be deliberate.
+1. [Run discovery](../../ldraw_tools/lint_runs.py) groups section-local rows and enumerates contiguous windows of two to four reviewed plain bricks, plates, tiles, five straight slope families and the 11477/15068 curved family. The historical pair iterator filters the same discovery, not a second algorithm. [Catalogue lookup](../../ldraw_tools/lint_catalogue.py) adds uncovered lateral pairs and full-footprint stacks of identical plain bricks or plates. Horizontal splits follow complementary measured widths, while origins stay on a half-stud lattice; a projecting clip does not have to end on pitch. Stack members follow the section-local down axis. The [offline generator](../../scripts/lint_pairs.py) is not a runtime dependency.
+2. Check authorship, step, colour, dependencies, occupied sites, endpoint poses and collision evidence across every installed copy. Only a verified stack can remove full internal stud interfaces. Compare outside contacts, including contacts between simultaneous replacements, without discarding connections to other copies. [Appearance checks](../../ldraw_tools/lint_appearance.py) compare admitted exterior profiles and studs, then sample visibility of removed seams. `low_risk` is visual, not mechanical. A visible seam can be deliberate.
 3. [Selection](../../ldraw_tools/lint_selection.py) chooses disjoint edits by weighted interval scheduling within rows and priority across intersecting rows. The joint check compares simultaneous replacements, including contacts between new parts. Conflicts remove a lower-priority candidate and trigger reselection. Neither a global optimum nor a source rebuild is implied.
 4. `accepted` means the scoped geometric checks passed; `conditional` requires additional review. **Both** can be selected. `optimization.recommended` lists one-based candidate numbers, not occurrence indices. For each selection, estimated savings are `(member count − 1) × installed copies`. Do not total overlapping proposals. The agent decides whether to preserve seams, module boundaries, strength, assembly sequence and function. Rebuild and inspect any chosen edits.
 
-[Current seven-model comparison, illustrated controls and regeneration](../../bench/design-lint/pairs.md): **1,234 alternatives**, 185 disjoint selections, an estimated **342 fewer parts** including 254 conditional savings. The additional 14 selected pairs all need review. Compare the installed sites even when the catalogue layouts match, and inspect recesses, underside detail and future use of unoccupied connectors. Lint never chains edits. A separate benchmark rebuilds direct selections in memory before looking again.
+[Current comparison, illustrated controls and regeneration](../../bench/design-lint/expansion.md): **1,290 alternatives**, 200 disjoint selections, an estimated **372 fewer parts** including 284 conditional savings. Against the [initial catalogue at `9c65ec17`](../../bench/design-lint/pairs.md) (1,234 alternatives, 185 selections, 342 estimated savings), all 15 additional selections are stacks with visible seams. They account for 30 estimated savings, not a mandate to remove brick courses. Compare the installed sites even when the catalogue layouts match, and inspect recesses, underside detail and future use of unoccupied connectors. Lint never chains edits. A separate benchmark rebuilds direct selections in memory before looking again.
 
 [Pre-catalogue baseline](../../bench/design-lint/integration.md): **1,052 alternatives** (225 accepted, 723 conditional, 99 rejected, five unassessed). The 171 disjoint selections estimate **328 fewer installed parts**, of which **240** come from 134 conditional edits. The five unassessed proposals are wider Boombox slopes. The [frozen rectangular ledger](../../bench/design-lint/design-lint-revised.md) reproduced byte-for-byte (489 pairs: 113 accepted, 339 conditional, 37 rejected). The [runtime and memory comparison](../../bench/design-lint/integration.md#runtime-and-peak-memory) uses the same shadows for both parent implementations and the integration.
 
@@ -100,14 +100,14 @@ Expected: `60.0 current reviewed_and_accepted`. The measured projection remains 
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
-.venv/bin/python -m pytest -q -rs tests/test_design_lint.py tests/test_lint_runs.py tests/test_lint_catalogue.py \
+.venv/bin/python -m pytest -q -rs tests/test_design_lint.py tests/test_lint_runs.py tests/test_lint_catalogue.py tests/test_lint_expansion.py \
   tests/test_cantilever.py tests/test_cantilever_boundary.py tests/test_cli_reference.py \
   tests/test_report.py tests/test_validation.py tests/test_mujoco_review.py tests/test_review.py \
   tests/test_bench.py::test_entry_document_required_reading_stays_under_budget
 .venv/bin/python -m pytest -q --durations=20  # includes all 15 differentials
 ```
 
-Ubuntu 26.04 on WSL2, CPython 3.12.12, pyldraw3 1.7.0, shared official library and shadow data, ldraw-mujoco 0.5.0 / MuJoCo 4.1.0. Required agent reading: 5,731 estimated tokens against a 6,000 budget.
+Ubuntu 26.04 on WSL2, CPython 3.12.12, pyldraw3 1.7.0, shared official library and shadow data, ldraw-mujoco 0.5.0 / MuJoCo 4.1.0. Required agent reading: 5,729 estimated tokens against a 6,000 budget. See the [expansion regression record](../../bench/design-lint/expansion.md#regression-and-review-evidence) for the current split runs. The following table preserves the earlier integration baseline.
 
 | Run | Passed | Failed | Skipped |
 |---|---:|---:|---:|
@@ -115,7 +115,7 @@ Ubuntu 26.04 on WSL2, CPython 3.12.12, pyldraw3 1.7.0, shared official library a
 | Integrated full run, before the mixed-run test and summary split | 912 | 60 | 2 |
 | Final regression rerun excluding the unchanged differential suite | 898 | 60 | 2 |
 | All differential cases in the full run, including Boombox and Copper Bean | 15 | 0 | 0 |
-| Final focused run above (overlaps the regression suite) | 157 | 0 | 1 |
+| Original focused integration run (before catalogue tests) | 157 | 0 | 1 |
 
 **Not a green suite.** Both integrated runs retained the 59 known failing IDs, predominantly Technic connectivity, placement and authoring. The only additional failure, `tests/test_model_selector.py::test_library_environment_precedence`, compared a resolved library symlink against the literal worktree path. It failed on both `081ca623` and the integration with symlinked `data/ldraw`. With a local library directory, all three selector tests passed on both. No selector code or expectation was changed. The skips were the absent sibling `LegoTechnicSimulation` checkout and a 1×4 slope conflict fixture requiring deferred shadow data. A mixed plate/slope control independently verifies reselection on the existing data. Compare failing IDs with `awk '/^FAILED / {print $2}' RUN.log | LC_ALL=C sort`, not just totals.
 

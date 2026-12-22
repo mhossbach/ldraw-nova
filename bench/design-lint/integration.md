@@ -2,7 +2,7 @@
 
 Compare [Carlos's optimizer](https://github.com/anteloc/ldraw-nova/commit/9a0887a8e16b59989c573203d8927b452d9bdd58), the plate screen at `081ca623` and the integration at `3df420b8`. All use the **same** `data/offLibShadow` Git tree (`a4a5fb7d`), without the 429 additions. See the [technical overview](../../docs/maintainers/design-lint-review.md) for the architecture, timings and regression results. The inputs were read-only; rebuilds used in-memory copies.
 
-This is the **pre-catalogue baseline**. Use `4bf9817a` to reproduce the original totals. See [offline discovery and extended results](pairs.md) for current counts, comparison commands and the iterative study.
+This is the **pre-catalogue baseline**. Use `4bf9817a` to reproduce the original totals. See [final bounded expansion](expansion.md) for current counts and comparison commands, and [initial pair discovery](pairs.md) for the iterative study.
 
 ## Seven consolidation inputs
 
