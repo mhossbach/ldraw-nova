@@ -5,6 +5,7 @@ import numpy as np
 
 from .appearance import inside, ray_hits, vector
 from .collision import oriented_box
+from .lint_catalogue import witnesses
 from .lint_runs import FAMILY, SLOPES, SUPPORTED
 from .placement import clean
 
@@ -79,8 +80,8 @@ class Visibility:
                     blocks[item.index] = box
         return blocks
 
-    def seam(self, item, axis, sign, neighbour):
-        key = item.index, axis, sign, neighbour.index
+    def seam(self, item, axis, sign, neighbour, catalogue):
+        key = item.index, axis, sign, neighbour.index, catalogue is not None
         if key in self.cache:
             return self.cache[key]
         occ = item.occurrence
@@ -88,7 +89,9 @@ class Visibility:
         lo, hi = self.index.bounds
         status = 'low_risk'
         sample = None
-        for point, normal in seam_samples(occ.part_code.casefold(), axis, sign, self.regular):
+        samples = (witnesses(catalogue) if catalogue is not None else
+                   seam_samples(occ.part_code.casefold(), axis, sign, self.regular))
+        for point, normal in samples:
             origin = position + rotation @ point
             direction = rotation @ normal
             probe = origin + 0.01 * direction
@@ -110,6 +113,6 @@ class Visibility:
 
     def assess(self, run, instances, evidence):
         for instance, row in zip(instances, evidence, strict=True):
-            row['seams'] = [dict(between=[a, b], **self.seam(instance[a], axis, sign, instance[b]))
+            row['seams'] = [dict(between=[a, b], **self.seam(instance[a], axis, sign, instance[b], run.catalogue))
                             for a, b, axis, sign in run.seams]
         return max((s['assessment'] for row in evidence for s in row['seams']), key=RISK.get)

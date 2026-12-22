@@ -11,7 +11,7 @@ import numpy as np
 from ldraw import Matrix, Model, Piece, Vector
 from ldraw.lines import Comment, MetaCommand
 
-from . import cantilever
+from . import cantilever, lint_catalogue
 from .builder import load_plan
 from .collision import TOLERANCE, collision_pairs
 from .common import jsonable, normalized
@@ -23,13 +23,17 @@ from .lint_plan import PlanDependencies
 from .contact_index import FrameIndex
 from .lint_scene import LintSceneIndex, by_owner
 from .lint_appearance import Visibility, slope_matches
-from .lint_runs import EPS, FAMILY, RECTANGLE, SLOPE, SUPPORTED, adjacent_pairs as adjacent_pairs, discover
+from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, SUPPORTED, adjacent_pairs as adjacent_pairs
 from .lint_selection import Choice, recommend
 from .validation import validate_file, validate_text
 from .workflow import build_checked, check_model
 
 RULE = RECTANGLE  # Original pair rule ID, retained for consumers of the policy study.
 CAVEATS = {
+    'sampled_exterior': 'Catalogue comparison uses sampled surfaces, not solid equivalence. Inspect recesses, '
+                        'the underside and intentional details on every copy.',
+    'connector_layout_changed': 'The recorded connector layouts differ. Check unused sites and future attachments '
+                                'as well as measured engagements.',
     'plan_dependencies': 'Preserve the authored bindings listed in source_review. The replacement pose is a geometric '
                          'target. Remap dependent sites and verify placement positions and orientations after rebuilding.',
     'existing_overlap_requires_review': 'A previously overlapping neighbour still overlaps the replacement bounds. '
@@ -208,7 +212,7 @@ def trial_neighbourhood(index, changed, trials, regular, reference):
     return after, collisions, difference
 
 
-def assess(index, copies, target, regular, paths, steps, *, reference, trials=None):
+def assess(index, copies, target, regular, paths, steps, *, reference, trials=None, catalogue=None):
     """Overlay every installed copy together, then report evidence per copy."""
     members = {group[0].index: tuple(o.index for o in group) for group in copies}
     changed = {i for pair in members.values() for i in pair}
@@ -240,6 +244,13 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
         if new is None or not complete_ports(new):
             row['replacement_issue'] = 'incomplete_replacement_geometry_or_connectors'
             decisions.append(('unassessed', row['replacement_issue']))
+        elif catalogue is not None:
+            if not all(lint_catalogue.current(item, index.surface_checks) for item in (*group, new)):
+                row['replacement_issue'] = 'stale_pair_catalogue'
+                decisions.append(('unassessed', row['replacement_issue']))
+            row['caveats'].append('sampled_exterior')
+            if catalogue['layout'] == 'different':
+                row['caveats'].append('connector_layout_changed')
         elif first.occurrence.part_code.casefold() not in FAMILY:
             for item in (*group, new):
                 code = item.occurrence.part_code.casefold()
@@ -411,6 +422,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                 group_sections.add(name)
                 break
     uses = defaultdict(lambda: defaultdict(dict))
+    pair_codes, _, _ = lint_catalogue.catalogue()
     plates = []
     paths, steps, cache = {}, {}, {}
     for item in scene.occurrences:
@@ -418,14 +430,15 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
         indices = tuple(placement_path(occ, cache))
         paths[item.index] = indices
         steps[item.index] = rotation_steps.get(id(occ.piece), occ.source_step)
-        if occ.part_code.casefold() in SUPPORTED and normalized(occ.reference) not in definitions:
+        code = occ.part_code.casefold()
+        if (code in SUPPORTED or code in pair_codes) and normalized(occ.reference) not in definitions:
             uses[occ.source_model.name][indices[:-1]][indices[-1]] = item
-            if FAMILY.get(occ.part_code.casefold()) == 'plate':
+            if FAMILY.get(code) == 'plate':
                 plates.append(item)
     report['occurrences'] = scene.occurrence_count
     report['eligible_occurrences'] = sum(len(members) for instances in uses.values() for members in instances.values())
     dependencies = PlanDependencies(plan) if plan else None
-    families = Counter(SUPPORTED[o.occurrence.part_code.casefold()] for instances in uses.values()
+    families = Counter(SUPPORTED.get(o.occurrence.part_code.casefold(), 'catalogue') for instances in uses.values()
                        for group in instances.values() for o in group.values())
     report['optimization_coverage'] = dict(supported=report['eligible_occurrences'],
                                            unsupported=scene.occurrence_count-report['eligible_occurrences'],
@@ -434,7 +447,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
     assessed = 0
     for section, instances in sorted(uses.items()):
         members = next(iter(instances.values()))
-        for run in discover(members, regular, report['skipped_adjacencies']):
+        for run in lint_catalogue.runs(members, regular, report['skipped_adjacencies']):
             target = run.target
             copies = [tuple(instance[i] for i in run.members) for instance in instances.values()]
             locations = [source_location(item, path, source_map, steps[item.index]) for item in copies[0]]
@@ -475,7 +488,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                     trials = {}
                     assessed += 1
                     status, reason, evidence = assess(index, copies, target, regular, paths, steps,
-                                                      reference=reference, trials=trials)
+                                                      reference=reference, trials=trials, catalogue=run.catalogue)
             placement = dict(target, colour=locations[0].get('authored_colour', colour))
             if plan and 'id' in locations[0]:
                 placement['id'] = locations[0]['id']
@@ -483,6 +496,10 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                              status=status, reason=reason, section=section, placements=locations,
                              replacement=placement, effective_colours=effective,
                              affected_copies=len(copies), evidence=evidence)
+            if run.catalogue is not None:
+                candidate['discovery'] = {key: run.catalogue[key] for key in
+                                          ('layout', 'removed', 'added', 'top_changed', 'bottom_changed',
+                                           'seam_changes', 'contact_samples')}
             if reason == 'incompatible_surface':
                 candidate['visual_impact'] = 'incompatible'
             if status in ('accepted', 'conditional'):
@@ -515,9 +532,10 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
     report['cantilever'] = screen
 
     report['rules'] = {rule: dict(Counter(c['status'] for c in report['candidates'] if c['rule'] == rule))
-                       for rule in (RECTANGLE, SLOPE)}
-    if report['rules'][SLOPE]:
-        report['rule'] = 'design.merge-runs' if report['rules'][RECTANGLE] else SLOPE
+                       for rule in (RECTANGLE, SLOPE, CATALOGUE)}
+    active = [rule for rule, counts in report['rules'].items() if counts]
+    if active:
+        report['rule'] = 'design.merge-runs' if len(active) > 1 else active[0]
     report['assessment_coverage'] = dict(discovered=len(report['candidates']), evaluated=assessed,
                                          decided=len(report['candidates']) - report['counts']['unassessed'])
     report['optimization'] = recommend(choices, scene.occurrence_count,

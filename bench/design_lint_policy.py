@@ -322,7 +322,7 @@ def run(path, oracle):
     observed = {}
     def sample(index, copies, target, regular, paths, steps, **kwargs):
         original = baseline_assess(index, copies, target, regular, paths, steps, **kwargs)
-        if len(copies[0]) != 2 or target['ref'][:-4] not in rule.FAMILY:
+        if kwargs.get('catalogue') is not None or len(copies[0]) != 2 or target['ref'][:-4] not in rule.FAMILY:
             return original
         a = copies[0][0]
         addr = '/'.join(map(str, paths[a.index])) + '+' + str(paths[copies[0][1].index][-1])
