@@ -16,13 +16,21 @@ from ldraw.lines import Quadrilateral, Triangle
 
 from ldraw_tools.common import get_parts
 from ldraw_tools.lint_catalogue import TURNS, fingerprint
+from ldraw_tools.lint_runs import FAMILY
 
 # Bound the first survey to undecorated System moulds. No equivalences are
 # inferred from these catalogue labels. Joins and targets come from the mesh.
-SCOPE = {'Brick', 'Plate', 'Tile', 'Slope', 'Wedge', 'Wing', 'Bracket', 'Panel', 'Arch'}
+SCOPE = {'Brick', 'Plate', 'Tile', 'Slope', 'Wedge', 'Wing', 'Bracket', 'Panel', 'Arch', 'Window'}
+LIMITS = (480, 80, 480)
+HALF_PITCH = 10  # LDU between centred origins of odd/even stud counts
 GRID = 0.05  # LDU: snap near-integral catalogue extrema, not installed poses
 DEPTH = 0.25  # LDU: maximum sampled surface deviation
 EDGE = 2  # LDU: corner breaks at the disappearing seam, checked separately
+
+
+def in_scope(code, description):
+    return bool(re.fullmatch(r'\d+[a-z]?', code) and
+                (description.partition(' ')[0] in SCOPE or description.startswith('Technic Brick ')))
 
 
 def xyz(v):
@@ -114,21 +122,24 @@ class View:
                                                      for m in (self.top, self.front, self.back)))
 
 
-def view(code, triangles):
+def view(code, triangles, excluded=None):
+    def skip(reason):
+        if excluded is not None:
+            excluded[reason] += 1
+
     if triangles is None or not len(triangles):
-        return None
-    lo, hi = triangles.min((0, 1)), triangles.max((0, 1))
-    # Y is not a pitch axis: curved and sloped surfaces can end mid-cell.
-    lo[1], hi[1] = np.floor(lo[1]+GRID), np.ceil(hi[1]-GRID)
-    if max(abs(lo-lo.round()).max(), abs(hi-hi.round()).max()) > GRID:
-        return None
-    size = (hi.round()-lo.round()).astype(int)
-    if (size <= 0).any() or (size > [320, 64, 320]).any() or min(size[0], size[2]) < 20:
-        return None
-    if size[0] % 20 and size[2] % 20:
-        return None
-    t = triangles-lo.round()
-    return View(code, 0, -lo.round().astype(int), *depths(t, size, (0, 2, 1)),
+        return skip('unavailable_or_coloured_mesh')
+    # The image is an enclosing canvas, not the nominal stud footprint. Pad
+    # fractional edges outward, without rounding the actual mesh coordinates.
+    lo = np.floor(triangles.min((0, 1)) + GRID).astype(int)
+    hi = np.ceil(triangles.max((0, 1)) - GRID).astype(int)
+    size = hi-lo
+    if (size <= 0).any() or min(size[0], size[2]) < 20:
+        return skip('narrow_or_empty')
+    if (size > LIMITS).any():
+        return skip('size_limit')
+    t = triangles-lo
+    return View(code, 0, -lo, *depths(t, size, (0, 2, 1)),
                 *depths(t, size, (2, 1, 0)), *depths(t, size, (0, 1, 2)))
 
 
@@ -208,12 +219,17 @@ def verify(a, b, target):
 
 def search(views, counts):
     index = defaultdict(list)
+    widths = defaultdict(set)
     for v in views:
         index[v.key(slice(None))].append(v)
+        widths[v.left.shape].add(v.width)
     for t in views:
         if t.turn >= 2:
             continue
-        for x in range(20, t.width, 20):
+        # A clip, wheel pin or tapered wing can move either outer edge off
+        # pitch. Index feasible cuts, then test the reference lattice instead.
+        spans = widths[t.left.shape]
+        for x in sorted(w for w in spans if t.width-w in spans):
             left, right = slice(None, x), slice(x, None)
             aa, bb = index.get(t.key(left), ()), index.get(t.key(right), ())
             if not aa or not bb:
@@ -222,7 +238,11 @@ def search(views, counts):
             aa = [a for a in aa if fits(a, t, left)]
             bb = [b for b in bb if fits(b, t, right)]
             for a in aa:
+                if np.any((a.origin-t.origin) % HALF_PITCH):
+                    continue
                 for b in bb:
+                    if np.any((b.origin+[x, 0, 0]-t.origin) % HALF_PITCH):
+                        continue
                     counts['depth_pairs'] += 1
                     rule = verify(a, b, t)
                     if rule:
@@ -260,31 +280,80 @@ def relative_key(a, b, target, symmetry):
     return code, local(b, 4), local(target, symmetry)
 
 
+def stacks(views, read, parts):
+    """Only homogeneous full-footprint lifts: two/three bricks or three plates."""
+    targets = defaultdict(list)
+    for v in views:
+        if v.turn == 0 and (FAMILY.get(v.code) == 'brick' or re.fullmatch(
+                r'Brick +\d+ x +\d+ x +[23](?: without Understud)?', parts.by_code[v.code])):
+            targets[v.top.shape, v.left.shape[1]].append(v)
+    for v in views:
+        family = FAMILY.get(v.code)
+        if v.turn or family not in ('brick', 'plate'):
+            continue
+        lift = 24 if family == 'brick' else 8
+        for count in ((2, 3) if family == 'brick' else (3,)):
+            possible = targets.get((v.top.shape, lift*count+4))
+            if not possible:
+                continue
+            # Internal studs overlap the next body's bounding box. Project
+            # the actual union, rather than concatenating boxes or slices.
+            union = view(v.code, np.concatenate([read(v.code)+[0, i*lift, 0] for i in range(count)]))
+            for t in possible:
+                if not np.array_equal(v.origin, t.origin) or not all(
+                        matches(getattr(union, side), getattr(t, side))
+                        for side in ('top', 'left', 'right', 'front', 'back')):
+                    continue
+                lower = ~np.isclose(union.bottom, t.bottom, rtol=0, atol=DEPTH)
+                if lower[[0, -1]].any() or lower[:, [0, -1]].any():
+                    continue
+                yield dict(source=v.code, target=t.code, count=count, lift=lift,
+                           span=list(map(int, v.top.shape)), bottom_changed=int(lower.sum()))
+
+
+def layout(rule, members, target, ports, coverage):
+    old = Counter()
+    for pose in members:
+        old.update(interfaces(ports[pose[0]], pose))
+    new = interfaces(ports[target[0]], target)
+    status = ('incomplete' if any(coverage[p[0]] != 'complete' for p in (*members, target)) else
+              'matching' if old == new else 'different')
+    rule.update(layout=status, removed=(old-new).total(), added=(new-old).total())
+
+
 def build(parts, codes):
     codes = sorted(set(codes))
     counts = Counter(library=len(parts.by_code), scoped=len(codes))
     read = mesh_reader(parts)
     views = []
+    excluded = Counter()
     for code in codes:
-        v = view(code, read(code))
+        v = view(code, read(code), excluded)
         if v is not None:
             for _ in range(4):
-                if v.width % 20 == 0:
-                    views.append(v)
+                views.append(v)
                 v = v.rotated()
             counts['rasterized'] += 1
+    vertical = list(stacks(views, read, parts))
     read.cache_clear()
     counts['orientations'] = len(views)
     rules = list(search(views, counts))
     hashes, coverage, ports = {}, {}, {}
-    for code in sorted({r[k][0] for r in rules for k in ('left','right','target')}):
+    stack_codes = {r[k] for r in vertical for k in ('source', 'target')}
+    for code in sorted({r[k][0] for r in rules for k in ('left', 'right', 'target')} | stack_codes):
         g = parts.geometry(code)
         hashes[code] = fingerprint(g)
         coverage[code] = str(g.connection_metadata.coverage)
         ports[code] = g.connections
     targets = {r['target'][0] for r in rules}
-    symmetry = {v.code: period(v, ports[v.code]) for v in views if v.turn == 0 and v.code in targets
-                and coverage[v.code] == 'complete'}
+    needs_period = targets | stack_codes
+    symmetry = {v.code: period(v, ports[v.code]) for v in views if v.turn == 0
+                and v.code in needs_period and coverage[v.code] == 'complete'}
+    for r in vertical:
+        r['period'] = symmetry.get(r['source'], 4)
+        members = [(r['source'], 0, [0, i*r['lift'], 0]) for i in range(r['count'])]
+        layout(r, members, (r['target'], 0, 0), ports, coverage)
+    counts['stacks'] = len(vertical)
     unique = {}
     counts['verified_poses'] = len(rules)
     for r in rules:
@@ -294,13 +363,12 @@ def build(parts, codes):
         if key in unique:
             continue
         unique[key] = r
-        old, new = interfaces(ports[a[0]], a) + interfaces(ports[b[0]], b), interfaces(ports[t[0]], t)
-        layout = ('incomplete' if any(coverage[p[0]] != 'complete' for p in (a,b,t)) else
-                  'matching' if old == new else 'different')
-        r.update(layout=layout, removed=(old-new).total(), added=(new-old).total())
-        counts[layout] += 1
-    return dict(schema=1, reader=version('pyldraw3'), pitch_ldu=1, depth_tolerance_ldu=DEPTH,
-                counts=dict(counts), fingerprints=hashes, pairs=list(unique.values()))
+        layout(r, (a, b), t, ports, coverage)
+        counts[r['layout']] += 1
+    return dict(schema=2, reader=version('pyldraw3'), pitch_ldu=1, depth_tolerance_ldu=DEPTH,
+                counts=dict(counts), excluded=dict(excluded), fingerprints=hashes,
+                half_turn_targets=sorted(k for k in targets if symmetry.get(k, 4) <= 2),
+                stacks=vertical, pairs=list(unique.values()))
 
 
 def encode(catalogue):
@@ -316,11 +384,10 @@ def main():
     args = parser.parse_args()
     start = time.perf_counter()
     parts = get_parts()
-    codes = [k for k, desc in parts.by_code.items() if re.fullmatch(r'\d+[a-z]?', k)
-             and desc.partition(' ')[0] in SCOPE]
+    codes = [k for k, desc in parts.by_code.items() if in_scope(k, desc)]
     result = build(parts, codes)
     args.output.write_bytes(encode(result))
-    print(result['counts'], len(result['pairs']), 'rules;', round(time.perf_counter()-start, 2), 's')
+    print(result['counts'], len(result['pairs']), 'horizontal rules;', round(time.perf_counter()-start, 2), 's')
     if sys.platform == 'linux':
         import resource
         print(round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024), 'MiB peak RSS')

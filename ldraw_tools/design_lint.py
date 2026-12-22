@@ -23,13 +23,15 @@ from .lint_plan import PlanDependencies
 from .contact_index import FrameIndex
 from .lint_scene import LintSceneIndex, by_owner
 from .lint_appearance import Visibility, slope_matches
-from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, SUPPORTED, adjacent_pairs as adjacent_pairs
+from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, STACK, SUPPORTED, adjacent_pairs as adjacent_pairs
 from .lint_selection import Choice, recommend
 from .validation import validate_file, validate_text
 from .workflow import build_checked, check_model
 
 RULE = RECTANGLE  # Original pair rule ID, retained for consumers of the policy study.
 CAVEATS = {
+    'stack_interfaces_removed': 'Only the external sites are compared. Inspect the removed internal joints, '
+                                'horizontal seams, intended separation and assembly sequence.',
     'sampled_exterior': 'Catalogue comparison uses sampled surfaces, not solid equivalence. Inspect recesses, '
                         'the underside and intentional details on every copy.',
     'connector_layout_changed': 'The recorded connector layouts differ. Check unused sites and future attachments '
@@ -74,6 +76,29 @@ def seats(items, contacts):
             claimed.add(member_site)
             occupied[key] = dict(grade=status, member=endpoint(own), peer=endpoint(other))
     return occupied, None
+
+
+def source_seats(group, contacts, rule, row):
+    """Only a verified stack may lose seats, and only within this installed copy."""
+    old, issue = seats(group, contacts)
+    if issue or rule is None or 'lift' not in rule:
+        return old, issue
+    down = np.asarray(group[0].occurrence.matrix.rows)[:, 1]
+    ordered = sorted(group, key=lambda o: down @ jsonable(o.occurrence.position))
+    ids = {o.index for o in group}
+    internal = Counter((o.index, peer.index) for o in group for _, peer, _, _ in contacts[o.index]
+                       if peer.index in ids)
+    x, z = rule['span']
+    expected = {(a.index, b.index): (x//20)*(z//20) for a, b in zip(ordered, ordered[1:])}
+    if internal != {**expected, **{(b, a): n for (a, b), n in expected.items()}}:
+        return old, 'unverified_stack_interface'
+    # Each internal seat is recorded at both ends. Report its grade once.
+    grades = Counter(status for a, b in expected for _, peer, _, status in contacts[a] if peer.index == b)
+    row['internal_seats_removed'] = dict(grades)
+    row['caveats'].append('stack_interfaces_removed')
+    if grades['potential']:
+        row['caveats'].append('potential_contact')
+    return {key: site for key, site in old.items() if key[0] not in ids}, None
 
 
 def compare_sites(old, new, paths, row):
@@ -212,6 +237,20 @@ def trial_neighbourhood(index, changed, trials, regular, reference):
     return after, collisions, difference
 
 
+def trial_profiles(regular, rules):
+    """A verified stack has the same rectangular body as its contiguous source lifts.
+
+    Compare like body boxes, not a new stud-inclusive box against old body boxes.
+    Leave the original scene, registry and all non-stack trials alone.
+    """
+    extra = {}
+    for rule in rules:
+        if rule and 'lift' in rule and rule['target'] not in regular:
+            x, z = rule['span']
+            extra[rule['target']] = dict(x_studs=x//20, z_studs=z//20, height=rule['lift']*rule['count'])
+    return {**regular, **extra} if extra else regular
+
+
 def assess(index, copies, target, regular, paths, steps, *, reference, trials=None, catalogue=None):
     """Overlay every installed copy together, then report evidence per copy."""
     members = {group[0].index: tuple(o.index for o in group) for group in copies}
@@ -223,11 +262,11 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
         first = group[0]
         idx = first.index
         row = rows[idx] = dict(placement_paths=[paths[o.index] for o in group], caveats=[])
-        old, issue = seats(group, index.contacts)
+        old, issue = source_seats(group, index.contacts, catalogue, row)
         before[idx] = old
         if not all(complete_ports(o) for o in group):
             issue = 'incomplete_member_connectors'
-        if any(peer in changed for peer, _ in old):
+        if not issue and any(peer in changed for peer, _ in old):
             issue = 'interacting_members_or_copies'
         if issue:
             row['original_issue'] = issue
@@ -264,7 +303,8 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
             trials[idx] = new
 
     if len(trials) == len(copies):
-        after, collisions, remote_change = trial_neighbourhood(index, changed, trials, regular, reference)
+        trial_bodies = trial_profiles(regular, [catalogue]) if not decisions else regular
+        after, collisions, remote_change = trial_neighbourhood(index, changed, trials, trial_bodies, reference)
         if remote_change:
             # This witness concerns the joint overlay of all copies.
             next(iter(rows.values()))['stationary_sites_changed'] = {
@@ -422,7 +462,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
                 group_sections.add(name)
                 break
     uses = defaultdict(lambda: defaultdict(dict))
-    pair_codes, _, _ = lint_catalogue.catalogue()
+    pair_codes, _, _, _ = lint_catalogue.catalogue()
     plates = []
     paths, steps, cache = {}, {}, {}
     for item in scene.occurrences:
@@ -499,7 +539,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
             if run.catalogue is not None:
                 candidate['discovery'] = {key: run.catalogue[key] for key in
                                           ('layout', 'removed', 'added', 'top_changed', 'bottom_changed',
-                                           'seam_changes', 'contact_samples')}
+                                           'seam_changes', 'contact_samples', 'lift', 'count') if key in run.catalogue}
             if reason == 'incompatible_surface':
                 candidate['visual_impact'] = 'incompatible'
             if status in ('accepted', 'conditional'):
@@ -532,7 +572,7 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
     report['cantilever'] = screen
 
     report['rules'] = {rule: dict(Counter(c['status'] for c in report['candidates'] if c['rule'] == rule))
-                       for rule in (RECTANGLE, SLOPE, CATALOGUE)}
+                       for rule in (RECTANGLE, SLOPE, CATALOGUE, STACK)}
     active = [rule for rule, counts in report['rules'].items() if counts]
     if active:
         report['rule'] = 'design.merge-runs' if len(active) > 1 else active[0]
@@ -546,13 +586,14 @@ def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report,
 
 def combined_check(index, edits, paths, regular, reference):
     """Compare simultaneous replacements, including contacts between two new parts."""
-    members, trials, owners = {}, {}, {}
+    members, trials, owners, rules = {}, {}, {}, {}
     for edit in edits:
         trials.update(edit.trials)
         for group in edit.copies:
             first = group[0].index
             members[first] = tuple(o.index for o in group)
             owners[first] = edit.number
+            rules[first] = edit.run.catalogue
     changed = {i: first for first, group in members.items() for i in group}
     if len(edits) == 1:
         count = sum(row['occupied_sites_after'] for row in edits[0].candidate['evidence'])
@@ -572,8 +613,10 @@ def combined_check(index, edits, paths, regular, reference):
                 for (peer, feature), site in occupied.items()}
 
     for first, new in trials.items():
-        old, _ = seats([index.original[i] for i in members[first]], index.contacts)
+        old, original_issue = source_seats([index.original[i] for i in members[first]], index.contacts,
+                                           rules[first], dict(caveats=[]))
         occupied, issue = seats((new,), after)
+        issue = original_issue or issue
         old_keys, new_keys = remap(old), remap(occupied)
         if len(old_keys) != len(old) or len(new_keys) != len(occupied):
             issue = 'ambiguous_occupation'
@@ -588,7 +631,7 @@ def combined_check(index, edits, paths, regular, reference):
     # Only replacement-to-replacement geometry is new. The individual
     # trials already compared each stationary neighbour in this exact pose.
     joint = replace(index.scene, occurrences=tuple(trials[k] for k in sorted(trials)))
-    for hit in collision_pairs(joint, regular):
+    for hit in collision_pairs(joint, trial_profiles(regular, rules.values())):
         a, b = hit['instances']
         if hit['status'] == 'oriented_bounds_separated':
             continue

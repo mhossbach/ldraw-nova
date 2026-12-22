@@ -10,6 +10,7 @@ from .placement import clean, proper
 RECTANGLE = 'design.merge-rectangular'
 SLOPE = 'design.merge-slope'
 CATALOGUE = 'design.merge-catalogue'
+STACK = 'design.merge-stack'
 EPS = 1e-4
 QUARTER = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
 
@@ -58,7 +59,7 @@ class Run:
     @property
     def rule(self):
         if self.catalogue is not None:
-            return CATALOGUE
+            return STACK if self.family == 'stack' else CATALOGUE
         return SLOPE if self.family in SLOPES else RECTANGLE
 
 

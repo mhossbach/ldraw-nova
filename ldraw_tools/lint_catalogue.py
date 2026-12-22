@@ -28,23 +28,53 @@ def fingerprint(local):
 @cache
 def catalogue():
     data = json.loads((DATA/'lint-pairs.json').read_bytes())
-    if data['schema'] != 1:
+    if data['schema'] != 2:
         raise ValueError('Unsupported lint pair catalogue')
     rules = defaultdict(list)
+    symmetric = set(data['half_turn_targets'])
     for rule in data['pairs']:
         a, b = rule['left'][0], rule['right'][0]
+        rule['half_turn'] = rule['target'][0] in symmetric
         rules[a].append(rule)
         rules.setdefault(b, [])
-    return rules, data['fingerprints'], data['reader']
+    stacks = defaultdict(list)
+    for rule in data['stacks']:
+        stacks[rule['source']].append(rule)
+        rules.setdefault(rule['source'], [])
+    return rules, data['fingerprints'], data['reader'], stacks
 
 
 def current(item, checks):
     code = item.occurrence.part_code.casefold()
     key = ('catalogue', code)
     if key not in checks:
-        _, hashes, reader = catalogue()
+        _, hashes, reader, _ = catalogue()
         checks[key] = version('pyldraw3') == reader and fingerprint(item.local) == hashes[code]
     return checks[key]
+
+
+def neighbours(positions, poses, code, expected):
+    # Check adjacent buckets too when transforms round across an integer.
+    cells = [range(int(np.floor(v-EPS)), int(np.floor(v+EPS))+1) for v in expected]
+    for cell in product(*cells):
+        for j in positions.get((code, cell), ()):
+            if np.max(abs(poses[j][2]-expected)) <= EPS:
+                yield j, poses[j][1]
+
+
+def stack_members(i, rule, positions, poses):
+    """Follow the local down axis. Only verified whole-mould yaw symmetries may differ."""
+    code, matrix, at = poses[i]
+    rotations = [matrix @ TURNS[t] for t in range(0, 4, rule['period'])]
+    ordered = [i]
+    for level in range(1, rule['count']):
+        expected = at + matrix[:, 1]*(level*rule['lift'])
+        matches = [j for j, actual in neighbours(positions, poses, code, expected)
+                   if any(np.max(abs(actual-r)) <= 1e-6 for r in rotations)]
+        if len(matches) != 1:
+            return None
+        ordered.append(matches[0])
+    return ordered
 
 
 def runs(members, regular, skipped):
@@ -56,7 +86,7 @@ def runs(members, regular, skipped):
             covered.add(run.members)
         yield run
 
-    rules, _, _ = catalogue()
+    rules, _, _, stacks = catalogue()
     positions = defaultdict(list)
     poses = {}
     for i, item in members.items():
@@ -79,32 +109,49 @@ def runs(members, regular, skipped):
             _, left_turn, origin = rule['left']
             rotation = matrix @ TURNS[left_turn].T
             expected = at + rotation @ (np.asarray(offset)-origin)
-            # Check adjacent buckets too when transforms round across an integer.
-            cells = [range(int(np.floor(v-EPS)), int(np.floor(v+EPS))+1) for v in expected]
-            for cell in product(*cells):
-                for j in positions.get((other, cell), ()):
-                    ids = tuple(sorted((i, j)))
-                    if i == j or ids in covered:
-                        continue
-                    _, actual, point = poses[j]
-                    if (np.max(abs(point-expected)) > EPS or
-                            np.max(abs(actual-rotation @ TURNS[turn])) > 1e-6):
-                        continue
-                    target, yaw, pivot = rule['target']
-                    centre = at + rotation @ (np.asarray(pivot)-origin)
-                    orientation = rotation @ TURNS[yaw]
-                    key = ids, target, tuple(centre.round(6)), tuple(orientation.round(6).flat)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    proposal = dict(ref=target+'.dat', at=clean(centre), matrix=clean(orientation))
-                    axis = TURNS[left_turn][0]
-                    yield Run('catalogue', ids, proposal, -len(seen), 0,
-                              ((i, j, int(abs(axis).argmax()), int(axis.sum())),), rule)
+            for j, actual in neighbours(positions, poses, other, expected):
+                ids = tuple(sorted((i, j)))
+                if i == j or ids in covered or np.max(abs(actual-rotation @ TURNS[turn])) > 1e-6:
+                    continue
+                target, yaw, pivot = rule['target']
+                centre = at + rotation @ (np.asarray(pivot)-origin)
+                orientation = rotation @ TURNS[yaw]
+                # Outward-facing identical members can match from both ends.
+                # Collapse a reversed pose only with verified target symmetry.
+                pose = tuple(orientation.round(6).flat)
+                if rule['half_turn'] and code == other:
+                    pose = min(pose, tuple((orientation @ TURNS[2]).round(6).flat))
+                key = ids, target, tuple(centre.round(6)), pose
+                if key in seen:
+                    continue
+                seen.add(key)
+                proposal = dict(ref=target+'.dat', at=clean(centre), matrix=clean(orientation))
+                axis = TURNS[left_turn][0]
+                yield Run('catalogue', ids, proposal, -len(seen), 0,
+                          ((i, j, int(abs(axis).argmax()), int(axis.sum())),), rule)
+
+    row = -len(seen)
+    for i, (code, matrix, at) in poses.items():
+        for rule in stacks.get(code, ()):
+            ordered = stack_members(i, rule, positions, poses)
+            if ordered:
+                row -= 1
+                # Retain the first authored ID, but anchor the target at the physical top.
+                proposal = dict(ref=rule['target']+'.dat', at=clean(at), matrix=clean(matrix))
+                seams = tuple((a, b, 1, 1) for a, b in zip(ordered, ordered[1:]))
+                yield Run('stack', tuple(sorted(ordered)), proposal, row, 0, seams, rule)
 
 
 def witnesses(rule):
     """Convert canonical join boundary samples to the left member's local frame."""
+    if 'lift' in rule:
+        x, z = rule['span']
+        for sign in (-1, 1):
+            for offset in range(10, x, 20):
+                yield np.array([offset-x/2, rule['lift'], sign*z/2]), np.array([0, 0, sign])
+            for offset in range(10, z, 20):
+                yield np.array([sign*x/2, rule['lift'], offset-z/2]), np.array([sign, 0, 0])
+        return
     _, turn, at = rule['left']
     normals = ((0, 0, -1), (0, 0, 1), (0, -1, 0), (0, 1, 0))
     for (z, y), normal in zip(rule['samples'], normals, strict=True):
