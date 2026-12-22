@@ -1,4 +1,4 @@
-"""Read-only design suggestions. A shared edge proposes a pair; only evidence can accept it."""
+"""Read-only merge suggestions and plate screening on a shared validated scene."""
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -11,6 +11,7 @@ import numpy as np
 from ldraw import Matrix, Model, Piece, Vector
 from ldraw.lines import Comment, MetaCommand
 
+from . import cantilever
 from .builder import load_plan
 from .collision import TOLERANCE, collision_pairs
 from .common import jsonable, normalized
@@ -364,7 +365,7 @@ def validate_ldraw(path, parts):
     return model, diagnostics
 
 
-def lint(path, parts, *, max_candidates=None, reference=False):
+def lint(path, parts, *, max_candidates=None, reference=False, cantilever_score=cantilever.DEFAULT_SCORE):
     path = Path(path)
     plan = None
     snapshots = []
@@ -379,11 +380,11 @@ def lint(path, parts, *, max_candidates=None, reference=False):
     else:
         raise ValueError('lint expects a Nova JSON plan, MPD or LDR')
     return lint_checked(path, model, parts, plan, checked, snapshots[0] if snapshots else None,
-                        max_candidates=max_candidates, reference=reference)
+                        max_candidates=max_candidates, reference=reference, cantilever_score=cantilever_score)
 
 
 def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=None,
-                 match_contacts=True, reference=False):
+                 match_contacts=True, reference=False, cantilever_score=cantilever.DEFAULT_SCORE):
     """Assess the already validated model. Build validation owns its verdict and diagnostics."""
     report = dict(rule=RULE, physical_validity='not_proven', part_colour_availability='unknown',
                   caveat_descriptions=CAVEATS.copy(), validation={k: checked[k] for k in ('checks_passed', 'diagnostics')}, candidates=[],
@@ -393,8 +394,8 @@ def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=
         return report
     if baseline is None and not reference:
         raise ValueError('Validated geometry snapshot unavailable')
-    result = merge_rectangular(path, model, parts, plan, checked.get('source_map'), max_candidates, report,
-                               baseline, match_contacts=match_contacts)
+    result = evaluate_rules(path, model, parts, plan, checked.get('source_map'), max_candidates, report,
+                            baseline, match_contacts=match_contacts, cantilever_score=cantilever_score)
     geometry = checked['geometry']
     missing = geometry['occurrence_count'] - geometry['connection_coverage']['complete']
     incomplete = missing or result['counts']['unassessed'] or not match_contacts
@@ -403,7 +404,7 @@ def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=
 
 
 def matched_index(baseline):
-    """Complete an auto-mode snapshot only when the first contact-dependent proposal needs it."""
+    """Complete an auto-mode snapshot once when either rule needs contacts."""
     frame_index = baseline.contact_index
     if baseline.contacts is None:
         scene = baseline.inspection
@@ -417,8 +418,9 @@ def matched_index(baseline):
     return LintSceneIndex(baseline)
 
 
-def merge_rectangular(path, model, parts, plan, source_map, max_candidates, report, baseline=None, *, match_contacts=True):
-    """Enumerate proposals per definition and assess each against the original whole assembly."""
+def evaluate_rules(path, model, parts, plan, source_map, max_candidates, report, baseline, *,
+                   match_contacts, cantilever_score):
+    """Merge per definition; screen cantilevers per installed occurrence, never on a merge trial."""
     regular = profiles()
     reference = baseline is None
     if reference:
@@ -446,6 +448,7 @@ def merge_rectangular(path, model, parts, plan, source_map, max_candidates, repo
                 group_sections.add(name)
                 break
     uses = defaultdict(lambda: defaultdict(dict))
+    plates = []
     paths, steps, cache = {}, {}, {}
     for item in scene.occurrences:
         occ = item.occurrence
@@ -454,6 +457,8 @@ def merge_rectangular(path, model, parts, plan, source_map, max_candidates, repo
         steps[item.index] = rotation_steps.get(id(occ.piece), occ.source_step)
         if occ.part_code.casefold() in FAMILY and normalized(occ.reference) not in definitions:
             uses[occ.source_model.name][indices[:-1]][indices[-1]] = item
+            if FAMILY[occ.part_code.casefold()] == 'plate':
+                plates.append(item)
     report['occurrences'] = scene.occurrence_count
     report['eligible_occurrences'] = sum(len(members) for instances in uses.values() for members in instances.values())
     dependencies = PlanDependencies(plan) if plan else None
@@ -518,5 +523,13 @@ def merge_rectangular(path, model, parts, plan, source_map, max_candidates, repo
                         status = 'conditional'
             report['candidates'].append(candidate)
             report['counts'][status] += 1
+    contacts = None
+    if plates and match_contacts:
+        if index is None and baseline.contacts is None:
+            index = matched_index(baseline)
+            report['coverage']['contacts'] = 'lint'
+        contacts = index.contacts if index else by_owner(baseline.contacts)
+    report['cantilever'] = cantilever.analyse(plates, scene, contacts, paths, steps, regular,
+                                             complete_ports, cantilever_score)
     report['reasons'] = dict(sorted(Counter(row['reason'] for row in report['candidates']).items()))
     return report

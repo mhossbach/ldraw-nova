@@ -82,6 +82,8 @@ def lint_summary(lint, *, quiet=False):
     if 'error' in lint:
         return dict(out, error=lint['error'])
     out['counts'] = lint['counts']
+    if 'cantilever' in lint:
+        out['cantilever_outcomes'] = lint['cantilever']['outcomes']
     if quiet:
         return out
     out['skipped_adjacencies'] = lint['skipped_adjacencies']

@@ -13,6 +13,7 @@ import jsonschema
 from ldraw.errors import PartError
 
 from .builder import build_plan, load_plan, rotation
+from .cantilever import DEFAULT_SCORE, review_threshold
 from .common import ROOT, DATA, tool_path, atomic_write, database_path, dumps, get_parts, jsonable, library_path, models_path, shadow_paths
 from .external import cad_check, render, prepare_glb, compare_bom
 from .geometry import analyze_geometry, profiles
@@ -395,9 +396,12 @@ def parser():
     c = commands.add_parser("finalize", help="Add the licence comment and AI keywords to a built MPD and check its delivery metadata")
     c.add_argument("model", help="Built MPD named after the model, ai-<model-name>.mpd (e.g. ai-ford-mustang.mpd); finalized in place unless --output is given")
     c.add_argument("--output", help="Write the finalized MPD here instead")
-    c = commands.add_parser("lint", help="Suggest rectangular part merges with connection and collision evidence")
+    c = commands.add_parser("lint", help="Review rectangular merges and cantilever geometry")
     c.add_argument("file", help="Nova plan, MPD or LDR to inspect read-only")
     c.add_argument("--max-candidates", type=positive, help="Limit assessed proposals (default: all)")
+    c.add_argument("--cantilever-score", type=review_threshold, default=DEFAULT_SCORE,
+                   help=f"Minimum geometric cantilever review score (default: {DEFAULT_SCORE:g})")
+    c.add_argument("--cantilever-review", type=Path, help="Apply a matching MuJoCo probe record to one warning")
     c.add_argument("--report", dest="lint_report", help="Also write JSON to a new file (never overwrite)")
     c = commands.add_parser("build", help="Build a validated MPD from a JSON plan")
     c.add_argument("plan")
@@ -610,7 +614,10 @@ def run(args):
     parts = get_parts(library, refresh=args.command == "index", shadows=[] if args.no_shadow else args.shadow)
     if args.command == "lint":
         from .design_lint import lint
-        report = lint(args.file, parts, max_candidates=args.max_candidates)
+        report = lint(args.file, parts, max_candidates=args.max_candidates, cantilever_score=args.cantilever_score)
+        if args.cantilever_review and 'cantilever' in report:
+            from .cantilever_review import apply_review
+            apply_review(report['cantilever'], args.cantilever_review)
         if args.lint_report:
             with Path(args.lint_report).open("x", encoding="utf-8") as target:
                 target.write(dumps(report) + "\n")
