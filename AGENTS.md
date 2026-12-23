@@ -10,7 +10,7 @@ For an isolated checkout without prior model history or local outputs, clone onl
 git clone --branch experiment/play-with-bricks --single-branch --depth 1 https://github.com/mhossbach/ldraw-nova.git
 ```
 
-The root README describes the upstream environment, not the contents of this branch. Install LeoCAD separately for rendering. On macOS, Linux or Windows under WSL2, `./setup.sh --check` checks prerequisites; `./setup.sh` installs the local tools and dependencies. `./ldraw-agent doctor` reports the resolved paths and tool versions. See [local setup](docs/setup.md) for display requirements and environment variables.
+Install LeoCAD separately for rendering. On macOS, Linux or Windows under WSL2, `./setup.sh --check` checks prerequisites; `./setup.sh` installs the local tools and dependencies. `./ldraw-agent doctor` reports the resolved paths and tool versions. See [local setup](docs/setup.md) for display requirements and environment variables.
 
 | Resource | Contents |
 | --- | --- |
