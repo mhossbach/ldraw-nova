@@ -1,16 +1,32 @@
-# LDraw Nova experimental environment
+# LDraw Nova with brick knowledge
 
-This checkout provides parts, connector data and assembly tools. It does not supply a training collection of models or construction lessons. The commands below describe interfaces, not a required workflow. Run them from the repository root; uppercase arguments stand for your own inputs.
+Choose the mode from the user's goal. Run commands from the repository root. Uppercase arguments stand for your inputs. Use English for project records. Preserve evidence and treat the supplied parts database and connector library as read-only.
+
+## BUILD MODE
+
+For a construction task, build the requested model with Nova. Use the [construction index](knowledge/construction/README.md) when a relevant geometry or connection problem arises. Use the [validation index](knowledge/validation/README.md) to interpret warnings, conflicting checks or uncertain support. The [examples and results](knowledge/evidence.csv) are evidence and guidance. They impose no mandatory design, part choice or experimental quota. Some examples intentionally fail.
+
+Inspect the actual parts, validate the new assembly and render as appropriate. Distinguish geometric fit, connector recognition and simulated stability. Report important uncertainties. A request to improve or debug a specific model stays in Build mode unless the user asks for exploration.
+
+## PLAY MODE
+
+For “play with bricks”, a timed or counted research request, or an invitation to continue investigating a construction problem, follow the [play workflow](docs/play-with-bricks/README.md). Start a new session without overwriting earlier ones. Reuse and challenge prior findings. Preserve successes, failures and inconclusive results. Ignore color and commercial availability unless requested.
+
+Start at least 5% of experiments, rounded up, with independent reproducible random assortments of 3–8 parts. Log seeds, selection and auxiliary parts. In timed sessions monitor elapsed wall-clock time and reserve time for review and reporting.
+
+After every play session, review and update both guides and indices and the [changelog](knowledge/CHANGELOG.md). Consolidate related findings and qualify earlier claims. Report the findings and knowledge changes. Ask the user whether to commit. **Never commit or push automatically after play.** Commit only with explicit follow-up approval and push only when separately authorized.
 
 ## Installation and data
 
-For an isolated checkout without prior model history or local outputs, clone only this branch tip:
+Clone the operational branch with the field guides and small example models.
 
 ```sh
-git clone --branch experiment/play-with-bricks --single-branch --depth 1 https://github.com/mhossbach/ldraw-nova.git
+git clone --branch experiment/play-with-bricks-knowledge --single-branch --depth 1 https://github.com/mhossbach/ldraw-nova.git
 ```
 
-Install LeoCAD separately for rendering. On macOS, Linux or Windows under WSL2, `./setup.sh --check` checks prerequisites; `./setup.sh` installs the local tools and dependencies. `./ldraw-agent doctor` reports the resolved paths and tool versions. See [local setup](docs/setup.md) for display requirements and environment variables.
+Install LeoCAD separately for rendering. On macOS, Linux or Windows under WSL2, `./setup.sh --check` checks prerequisites; `./setup.sh` installs the local tools and dependencies. `./ldraw-agent doctor` reports the resolved paths and tool versions. See [local setup](docs/setup.md) for display requirements and the [quick start](README.md#get-started) for checkout-local paths. Check that doctor resolves this checkout's library, database, shadows and tools. Use a writable cache for MuJoCo.
+
+Open the linked Markdown guides directly. Use the case key or a part number to search the shared CSV. Run `.venv/bin/python knowledge/check.py` after editing the knowledge collections. The [archive inventory](knowledge/archives.md) explains what stays outside Git.
 
 | Resource | Contents |
 | --- | --- |
