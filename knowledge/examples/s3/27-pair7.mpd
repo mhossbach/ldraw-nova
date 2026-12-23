@@ -1,0 +1,9 @@
+0 FILE 27-pair7.ldr
+0 Opposite rotations through one tooth pitch
+0 Name: 27-pair7.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 14 0 0 0 0.9238795325 -0.3826834324 0 0.3826834324 0.9238795325 0 0 0 1 641.dat
+1 1 140 0 0 0 0.156434465 0.9876883406 0 0.9876883406 -0.156434465 -1 0 0 743.dat
+0 NOFILE

@@ -1,0 +1,11 @@
+0 FILE 34-step40.ldr
+0 Staggered splat tile field
+0 Name: 34-step40.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 0 1 0 -1 0 0 0 0 1 743.dat
+1 14 -40 -17 0 1 0 0 0 1 0 0 0 1 80677.dat
+1 4 0 -17 40 1 0 0 0 1 0 0 0 1 80677.dat
+1 10 40 -17 0 1 0 0 0 1 0 0 0 1 80677.dat
+0 NOFILE

@@ -1,0 +1,10 @@
+0 FILE 02-edge.ldr
+0 Single hourglass on one corner socket
+0 Name: 02-edge.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 60478.dat
+1 14 -10 -40 0 1 0 0 0 1 0 0 0 1 23945.dat
+1 4 0 -56 10 1 0 0 0 1 0 0 0 1 35473.dat
+0 NOFILE

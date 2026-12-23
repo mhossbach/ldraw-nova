@@ -1,0 +1,11 @@
+0 FILE 37-piers50.ldr
+0 Six-stud bridge over the train base
+0 Name: 37-piers50.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 4093c.dat
+1 1 -10 -48 -50 1 0 0 0 1 0 0 0 1 39266.dat
+1 1 10 -48 50 1 0 0 0 1 0 0 0 1 39266.dat
+1 4 0 -56 0 1 0 0 0 1 0 0 0 1 3958.dat
+0 NOFILE

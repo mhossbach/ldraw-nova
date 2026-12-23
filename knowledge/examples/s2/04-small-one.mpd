@@ -1,0 +1,9 @@
+0 FILE 04-small-one.ldr
+0 Small tilt at a common hinge center
+0 Name: 04-small-one.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 -20 -4 0 0 0 -1 0 1 0 1 0 0 2452.dat
+1 14 29.92562123 -4.522962974 0 -0.9998476952 0.01745240644 0 0.01745240644 0.9998476952 0 0 0 -1 4276b.dat
+0 NOFILE

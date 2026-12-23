@@ -1,0 +1,9 @@
+0 FILE 12-quarter.ldr
+0 Flame with a quarter turn of the rim
+0 Name: 12-quarter.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 25 0 0 0 1 0 0 0 1 0 0 0 1 32558.dat
+1 1 0 0 30 0 1 0 1 0 0 0 0 -1 55982.dat
+0 NOFILE

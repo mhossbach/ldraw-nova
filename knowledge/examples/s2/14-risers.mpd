@@ -1,0 +1,14 @@
+0 FILE 14-risers.ldr
+0 Lifting both plates on four small spacers
+0 Name: 14-risers.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 321 0 0 0 1 0 0 0 1 0 0 0 1 30231.dat
+1 25 15 -9 65 1 0 0 0 1 0 0 0 1 3024.dat
+1 25 15 9 65 1 0 0 0 -1 0 0 0 -1 3024.dat
+1 25 -25 -9 145 1 0 0 0 1 0 0 0 1 3024.dat
+1 25 -25 9 145 1 0 0 0 -1 0 0 0 -1 3024.dat
+1 14 -15 -17 95 0 0 1 0 1 0 -1 0 0 3035.dat
+1 4 -15 17 95 0 0 -1 0 -1 0 -1 0 0 3035.dat
+0 NOFILE

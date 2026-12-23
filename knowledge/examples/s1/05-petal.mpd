@@ -1,0 +1,9 @@
+0 FILE 05-petal.ldr
+0 Bar depth control at the stud mouth
+0 Name: 05-petal.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 35473.dat
+1 1 0 -80 0 1 0 0 0 1 0 0 0 1 30374.dat
+0 NOFILE

@@ -1,0 +1,16 @@
+0 FILE 10-combined.ldr
+0 Four bushes and two pinned spars
+0 Name: 10-combined.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 0 1 0 -1 0 0 0 0 1 89509.dat
+1 4 20 0 -20 0 0 -1 -1 0 0 0 1 0 32316.dat
+1 4 20 0 20 0 0 -1 -1 0 0 0 1 0 32316.dat
+1 14 0 0 0 0 1 0 0 0 1 1 0 0 77765.dat
+1 14 -20 0 0 0 1 0 0 0 1 1 0 0 77765.dat
+1 14 0 20 0 0 1 0 0 0 1 1 0 0 585.dat
+1 25 -20 20 0 0 1 0 0 0 1 1 0 0 585.dat
+1 14 0 -20 0 0 1 0 0 0 -1 -1 0 0 585.dat
+1 25 -20 -20 0 0 1 0 0 0 -1 -1 0 0 585.dat
+0 NOFILE

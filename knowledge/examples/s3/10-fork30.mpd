@@ -1,0 +1,12 @@
+0 FILE 10-fork30.ldr
+0 Pair of ball arms on a keyed spine
+0 Name: 10-fork30.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 32184.dat
+1 4 -10 -20 0 1 0 0 0 1 0 0 0 1 2736.dat
+1 14 -40.18653348 -9.5 0 0 0.5 -0.8660254038 0 0.8660254038 0.5 1 0 0 3613.dat
+1 4 -10 20 0 1 0 0 0 1 0 0 0 1 2736.dat
+1 14 -40.18653348 9.5 0 0 -0.5 -0.8660254038 0 0.8660254038 -0.5 1 0 0 3613.dat
+0 NOFILE

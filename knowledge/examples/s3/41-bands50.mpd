@@ -1,0 +1,10 @@
+0 FILE 41-bands50.ldr
+0 Two fork brackets on an 80 LDU pole
+0 Name: 41-bands50.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 25 0 -40 0 1 0 0 0 1 0 0 0 1 30374.dat
+1 4 -30 -25 0 -1 0 0 0 1 0 0 0 -1 47994.dat
+1 1 30 25 0 1 0 0 0 1 0 0 0 1 47994.dat
+0 NOFILE

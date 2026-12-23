@@ -1,0 +1,10 @@
+0 FILE 33-0at270.ldr
+0 Interleaving splat tiles on adjacent pads
+0 Name: 33-0at270.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 3958.dat
+1 14 -20 -8 -20 1 0 0 0 1 0 0 0 1 80677.dat
+1 4 20 -8 -20 0 0 -1 0 1 0 1 0 0 80677.dat
+0 NOFILE

@@ -1,0 +1,18 @@
+0 FILE 11-bar40.ldr
+0 T foot between vertical spars
+0 Name: 11-bar40.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 89509.dat
+1 14 -20 -20 0 0 0 -1 0 1 0 1 0 0 585.dat
+1 14 -20 0 0 0 0 -1 0 1 0 1 0 0 585.dat
+1 14 20 -20 0 0 0 1 0 1 0 -1 0 0 585.dat
+1 14 20 0 0 0 0 1 0 1 0 -1 0 0 585.dat
+1 4 0 20 -20 1 0 0 0 0 -1 0 1 0 32316.dat
+1 4 0 20 20 1 0 0 0 0 -1 0 1 0 32316.dat
+1 25 0 0 0 0 0 -1 0 1 0 1 0 0 77765.dat
+1 25 0 -20 0 0 0 -1 0 1 0 1 0 0 77765.dat
+1 10 0 40 0 0 0 1 1 0 0 0 1 0 32316.dat
+1 25 0 40 0 0 0 -1 0 1 0 1 0 0 77765.dat
+0 NOFILE

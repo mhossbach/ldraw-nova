@@ -1,0 +1,15 @@
+0 FILE 06-bank04.ldr
+0 Five independent pin angles in three parallel beams
+0 Name: 06-bank04.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 -20 0 1 0 0 0 1 0 0 0 1 32316.dat
+1 321 0 0 0 1 0 0 0 1 0 0 0 1 32316.dat
+1 1 0 20 0 1 0 0 0 1 0 0 0 1 32316.dat
+1 14 0 0 -40 0 0 1 -1 0 0 0 -1 0 77765.dat
+1 25 0 0 -20 0 -0.07845909573 0.9969173337 -1 0 0 0 -0.9969173337 -0.07845909573 77765.dat
+1 14 0 0 0 0 -0.156434465 0.9876883406 -1 0 0 0 -0.9876883406 -0.156434465 77765.dat
+1 25 0 0 20 0 -0.2334453639 0.9723699204 -1 0 0 0 -0.9723699204 -0.2334453639 77765.dat
+1 14 0 0 40 0 -0.3090169944 0.9510565163 -1 0 0 0 -0.9510565163 -0.3090169944 77765.dat
+0 NOFILE

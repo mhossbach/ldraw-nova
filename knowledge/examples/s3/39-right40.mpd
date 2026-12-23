@@ -1,0 +1,10 @@
+0 FILE 39-right40.ldr
+0 Pin the fork to the limb
+0 Name: 39-right40.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 10 0 0 0 1 0 0 0 1 0 0 0 1 50922.dat
+1 1 10 -60 -40 -1 0 0 0 0 -1 0 -1 0 47994.dat
+1 14 40 -60 -60 -1 0 0 0 0 -1 0 -1 0 57467.dat
+0 NOFILE

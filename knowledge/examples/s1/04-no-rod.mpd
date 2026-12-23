@@ -1,0 +1,11 @@
+0 FILE 04-no-rod.ldr
+0 Pitch 16 without the shaft
+0 Name: 04-no-rod.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 35473.dat
+1 4 0 -16 0 0.7071067812 0 0.7071067812 0 1 0 -0.7071067812 0 0.7071067812 35473.dat
+1 25 0 -32 0 0 0 1 0 1 0 -1 0 0 35473.dat
+1 71 0 -48 0 -0.7071067812 0 0.7071067812 0 1 0 -0.7071067812 0 -0.7071067812 35473.dat
+0 NOFILE

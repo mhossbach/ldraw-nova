@@ -1,0 +1,10 @@
+0 FILE 04-side1turn90.ldr
+0 Attaching a keyed cross block to the solar panel
+0 Name: 04-side1turn90.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 22578.dat
+1 25 -80 4 0 0 -1 0 1 0 0 0 0 1 3673.dat
+1 4 -80 -6 0 0 1 0 0 0 -1 -1 0 0 32184.dat
+0 NOFILE

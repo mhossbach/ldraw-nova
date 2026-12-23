@@ -1,0 +1,12 @@
+0 FILE 10-center0.ldr
+0 Spars along the blade
+0 Name: 10-center0.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 0 1 0 -1 0 0 0 0 1 89509.dat
+1 4 0 0 -20 0 0 -1 -1 0 0 0 1 0 32316.dat
+1 4 0 0 20 0 0 -1 -1 0 0 0 1 0 32316.dat
+1 14 0 0 0 0 1 0 0 0 1 1 0 0 77765.dat
+1 14 -20 0 0 0 1 0 0 0 1 1 0 0 77765.dat
+0 NOFILE

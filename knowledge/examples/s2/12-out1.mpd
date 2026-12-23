@@ -1,0 +1,9 @@
+0 FILE 12-out1.ldr
+0 Axial gap beyond grille pin tips
+0 Name: 12-out1.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 30632.dat
+1 14 0 0 31 0 0 1 1 0 0 0 1 0 32316.dat
+0 NOFILE

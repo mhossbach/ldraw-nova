@@ -1,0 +1,10 @@
+0 FILE 31-row100same.ldr
+0 Neighboring gear studs under a plate
+0 Name: 31-row100same.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 14 0 0 0 0.7071067812 -0.7071067812 0 0 0 1 -0.7071067812 -0.7071067812 0 641.dat
+1 1 100 0 0 0.7071067812 -0.7071067812 0 0 0 1 -0.7071067812 -0.7071067812 0 641.dat
+1 4 40 -17 0 1 0 0 0 1 0 0 0 1 2445.dat
+0 NOFILE

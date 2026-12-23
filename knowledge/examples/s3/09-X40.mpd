@@ -1,0 +1,9 @@
+0 FILE 09-X40.ldr
+0 Swing the socket around a plate ball
+0 Name: 09-X40.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 -4 -40 -1 0 0 0 1 0 0 0 -1 3731.dat
+1 14 0 -13.4985398 16.08693331 1 0 0 0 0.7660444431 -0.6427876097 0 0.6427876097 0.7660444431 3613.dat
+0 NOFILE

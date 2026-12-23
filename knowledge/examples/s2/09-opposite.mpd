@@ -1,0 +1,10 @@
+0 FILE 09-opposite.ldr
+0 Two ball joints on opposite sides
+0 Name: 09-opposite.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 0 1 0 -1 0 0 0 0 1 89509.dat
+1 14 0 -20 0 -1 0 0 0 -1 0 0 0 1 53585.dat
+1 25 -20 20 0 1 0 0 0 1 0 0 0 1 53585.dat
+0 NOFILE

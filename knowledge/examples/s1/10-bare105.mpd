@@ -1,0 +1,9 @@
+0 FILE 10-bare105.ldr
+0 Same knuckle without the tooth
+0 Name: 10-bare105.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 1 -20 -4 0 0 0 -1 0 1 0 1 0 0 2452.dat
+1 14 -11.62827466 -27.94249861 0 0.2588190451 0.9659258263 0 0.9659258263 -0.2588190451 0 0 0 -1 4276b.dat
+0 NOFILE

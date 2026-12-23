@@ -1,0 +1,16 @@
+0 FILE 43-smooth5.ldr
+0 Place the long pin stop under the beam
+0 Name: 43-smooth5.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 14 0 -8 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 14 0 -16 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 14 0 -24 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 14 0 -32 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 1 -50 18 0 1 0 0 0 1 0 0 0 1 32316.dat
+1 1 50 18 0 1 0 0 0 1 0 0 0 1 32316.dat
+1 25 -50 -2 0 0 -1 0 1 0 0 0 0 1 77765.dat
+1 25 50 -2 0 0 -1 0 1 0 0 0 0 1 77765.dat
+0 NOFILE

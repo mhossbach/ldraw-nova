@@ -1,0 +1,10 @@
+0 FILE 47-post75.ldr
+0 Turn stems about each ball center
+0 Name: 47-post75.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 2739a.dat
+1 14 0 37.60175687 -14.21646511 -1 0 0 0 0.2588190451 0.9659258263 0 0.9659258263 -0.2588190451 3731.dat
+1 4 0 37.60175687 114.2164651 1 0 0 0 0.2588190451 0.9659258263 0 -0.9659258263 0.2588190451 3731.dat
+0 NOFILE

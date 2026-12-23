@@ -1,0 +1,16 @@
+0 FILE 15-spin.ldr
+0 A 6 by 8 rectangle with ten-pitch diagonal
+0 Name: 15-spin.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 1 -60 0 0 0 -1 0 1 0 0 0 0 1 73507.dat
+1 1 60 0 0 0 -1 0 1 0 0 0 0 1 73507.dat
+1 4 0 -20 -80 0 0 1 0 1 0 -1 0 0 73507.dat
+1 4 0 -20 80 0 0 1 0 1 0 -1 0 0 73507.dat
+1 14 0 20 0 0.8 0 0.6 0 1 0 -0.6 0 0.8 73507.dat
+1 15 -60 0 -80 0 0.8 0.6 -1 0 0 0 -0.6 0.8 77765.dat
+1 15 -60 0 80 0 1 0 -1 0 0 0 0 1 77765.dat
+1 15 60 0 -80 0 1 0 -1 0 0 0 0 1 77765.dat
+1 15 60 0 80 0 0.8 0.6 -1 0 0 0 -0.6 0.8 77765.dat
+0 NOFILE

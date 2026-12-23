@@ -1,0 +1,10 @@
+0 FILE 47-roll75.ldr
+0 Roll the link about its own axis
+0 Name: 47-roll75.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 0.2588190451 -0.9659258263 0 0.9659258263 0.2588190451 0 0 0 1 2739a.dat
+1 14 0 -4 -40 -1 0 0 0 1 0 0 0 -1 3731.dat
+1 4 0 -4 140 1 0 0 0 1 0 0 0 1 3731.dat
+0 NOFILE

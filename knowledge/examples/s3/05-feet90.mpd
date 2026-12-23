@@ -1,0 +1,16 @@
+0 FILE 05-feet90.ldr
+0 Four outriggers on the two panel rows
+0 Name: 05-feet90.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 22578.dat
+1 25 -80 24 0 0 -1 0 1 0 0 0 0 1 3673.dat
+1 4 -80 34 0 0 1 0 0 0 -1 -1 0 0 32184.dat
+1 25 -80 24 -200 0 -1 0 1 0 0 0 0 1 3673.dat
+1 4 -80 34 -200 0 1 0 0 0 -1 -1 0 0 32184.dat
+1 25 80 24 0 0 -1 0 1 0 0 0 0 1 3673.dat
+1 4 80 34 0 0 1 0 0 0 -1 -1 0 0 32184.dat
+1 25 80 24 -200 0 -1 0 1 0 0 0 0 1 3673.dat
+1 4 80 34 -200 0 1 0 0 0 -1 -1 0 0 32184.dat
+0 NOFILE

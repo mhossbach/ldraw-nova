@@ -1,0 +1,11 @@
+0 FILE 08-lift0.ldr
+0 Two handles beneath one crosspiece
+0 Name: 08-lift0.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 92926.dat
+1 14 -60 8 0 1 0 0 0 1 0 0 0 1 63868.dat
+1 14 60 8 0 -1 0 0 0 1 0 0 0 -1 63868.dat
+1 4 0 0 10 1 0 0 0 1 0 0 0 1 713b.dat
+0 NOFILE

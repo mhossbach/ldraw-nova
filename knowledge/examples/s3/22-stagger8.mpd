@@ -1,0 +1,13 @@
+0 FILE 22-stagger8.ldr
+0 Overlapping canopy silhouettes on risers
+0 Name: 22-stagger8.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 3958.dat
+1 10 -30 -40 10 1 0 0 0 1 0 0 0 1 23945.dat
+1 4 -30 -40 10 1 0 0 0 1 0 0 0 1 5987.dat
+1 25 10 -8 10 1 0 0 0 1 0 0 0 1 3024.dat
+1 10 10 -48 10 1 0 0 0 1 0 0 0 1 23945.dat
+1 14 10 -48 10 1 0 0 0 1 0 0 0 1 5987.dat
+0 NOFILE

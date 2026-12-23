@@ -1,0 +1,13 @@
+0 FILE 42-rack20.ldr
+0 Opposed accessories on a double beam
+0 Name: 42-rack20.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 10 10 0 0 0 1 0 0 0 1 1 0 0 32316.dat
+1 10 30 0 0 0 1 0 0 0 1 1 0 0 32316.dat
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 47994.dat
+1 14 -30 20 0 1 0 0 0 1 0 0 0 1 57467.dat
+1 1 40 0 20 -1 0 0 0 1 0 0 0 -1 47994.dat
+1 14 70 20 20 -1 0 0 0 1 0 0 0 -1 57467.dat
+0 NOFILE

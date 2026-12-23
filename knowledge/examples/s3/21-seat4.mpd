@@ -1,0 +1,10 @@
+0 FILE 21-seat4.ldr
+0 Stud at the crown and hourglass below
+0 Name: 21-seat4.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 25 0 0 0 1 0 0 0 1 0 0 0 1 23945.dat
+1 14 0 -4 0 1 0 0 0 1 0 0 0 1 5987.dat
+1 4 0 -36 0 1 0 0 0 1 0 0 0 1 3005.dat
+0 NOFILE

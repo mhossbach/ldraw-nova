@@ -1,0 +1,10 @@
+0 FILE 10-swing120.ldr
+0 Hinge clearance with a projecting tooth
+0 Name: 10-swing120.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 01 | Experimental placement. See journal for test outcome.
+1 1 -20 -4 0 0 0 -1 0 1 0 1 0 0 2452.dat
+1 14 -18.46410162 -23.98076211 0 0.5 0.8660254038 0 0.8660254038 -0.5 0 0 0 -1 4276b.dat
+1 4 -25.39230485 -19.98076211 0 0.5 0.8660254038 0 0.8660254038 -0.5 0 0 0 -1 61406.dat
+0 NOFILE

@@ -1,0 +1,11 @@
+0 FILE 45-link1.ldr
+0 Use one thin beam spacing for two ball ends
+0 Name: 45-link1.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 4262.dat
+1 25 -50 0 0 0 -1 0 1 0 0 0 0 1 2736.dat
+1 25 50 0 0 0 -1 0 1 0 0 0 0 1 2736.dat
+1 4 -50 -12 0 0 0 1 0 1 0 -1 0 0 2739a.dat
+0 NOFILE

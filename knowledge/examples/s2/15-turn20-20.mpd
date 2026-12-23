@@ -1,0 +1,12 @@
+0 FILE 15-turn20-20.ldr
+0 Co-rotating flowers
+0 Name: 15-turn20-20.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 6576.dat
+1 25 -30 -40 -10 1 0 0 0 1 0 0 0 1 23945.dat
+1 25 30 -40 -10 1 0 0 0 1 0 0 0 1 23945.dat
+1 14 -30 -56 -10 0.9396926208 0 0.3420201433 0 1 0 -0.3420201433 0 0.9396926208 35473.dat
+1 4 30 -56 -10 0.9396926208 0 0.3420201433 0 1 0 -0.3420201433 0 0.9396926208 35473.dat
+0 NOFILE

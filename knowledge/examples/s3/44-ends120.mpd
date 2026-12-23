@@ -1,0 +1,10 @@
+0 FILE 44-ends120.ldr
+0 Meet the two ends of a steering link
+0 Name: 44-ends120.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 2739a.dat
+1 14 0 -4 -40 -1 0 0 0 1 0 0 0 -1 3731.dat
+1 4 0 -4 160 1 0 0 0 1 0 0 0 1 3731.dat
+0 NOFILE

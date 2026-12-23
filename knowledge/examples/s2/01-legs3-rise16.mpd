@@ -1,0 +1,21 @@
+0 FILE 01-legs3-rise16.ldr
+0 Bridge carrying bin on double clips
+0 Name: 01-legs3-rise16.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 -100 -8 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 321 -100 16 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 1 -100 40 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 1 100 -8 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 321 100 16 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 1 100 40 10 1 0 0 0 1 0 0 0 1 3003.dat
+1 4 0 -16 10 1 0 0 0 1 0 0 0 1 2445.dat
+1 14 -60 8 0 1 0 0 0 1 0 0 0 1 63868.dat
+1 25 -60 0 0 1 0 0 0 1 0 0 0 1 3023b.dat
+1 25 -60 -8 0 1 0 0 0 1 0 0 0 1 3023b.dat
+1 14 60 8 0 -1 0 0 0 1 0 0 0 -1 63868.dat
+1 25 60 0 0 1 0 0 0 1 0 0 0 1 3023b.dat
+1 25 60 -8 0 1 0 0 0 1 0 0 0 1 3023b.dat
+1 10 0 0 0 1 0 0 0 1 0 0 0 1 92926.dat
+0 NOFILE

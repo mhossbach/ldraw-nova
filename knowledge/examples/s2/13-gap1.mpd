@@ -1,0 +1,12 @@
+0 FILE 13-gap1.ldr
+0 Opposed bricks engaging the two wing studs
+0 Name: 13-gap1.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 321 0 0 0 1 0 0 0 1 0 0 0 1 30231.dat
+1 14 15 -25 65 1 0 0 0 1 0 0 0 1 3005.dat
+1 4 15 25 65 1 0 0 0 -1 0 0 0 -1 3005.dat
+1 14 -25 -25 145 1 0 0 0 1 0 0 0 1 3005.dat
+1 4 -25 25 145 1 0 0 0 -1 0 0 0 -1 3005.dat
+0 NOFILE

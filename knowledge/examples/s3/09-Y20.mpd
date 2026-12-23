@@ -1,0 +1,9 @@
+0 FILE 09-Y20.ldr
+0 Swing the socket around a plate ball
+0 Name: 09-Y20.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 -4 -40 -1 0 0 0 1 0 0 0 -1 3731.dat
+1 14 7.18242301 0 19.73354504 0.9396926208 0 0.3420201433 0 1 0 -0.3420201433 0 0.9396926208 3613.dat
+0 NOFILE

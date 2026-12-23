@@ -1,0 +1,9 @@
+0 FILE 03-reverse90.ldr
+0 Folding toward the undersides
+0 Name: 03-reverse90.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 02 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 60478.dat
+1 14 32 32 0 0 -1 0 -1 0 0 0 0 -1 63868.dat
+0 NOFILE

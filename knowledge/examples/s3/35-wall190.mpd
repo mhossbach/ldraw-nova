@@ -1,0 +1,9 @@
+0 FILE 35-wall190.ldr
+0 Locate the heavy wall on the train deck
+0 Name: 35-wall190.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 4093c.dat
+1 1 190 -48 10 1 0 0 0 1 0 0 0 1 39266.dat
+0 NOFILE

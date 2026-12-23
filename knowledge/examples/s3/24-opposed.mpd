@@ -1,0 +1,15 @@
+0 FILE 24-opposed.ldr
+0 Keyed feet across a common axle
+0 Name: 24-opposed.ldr
+0 Author: OpenAI Codex
+0 !LDRAW_ORG Unofficial_Model
+0 // Session 03 | Experimental placement. See journal for test outcome.
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 89509.dat
+1 14 -20 -20 0 0 0 1 0 1 0 -1 0 0 585.dat
+1 14 20 -20 0 0 0 1 0 1 0 -1 0 0 585.dat
+1 4 -20 20 0 1 0 0 0 1 0 0 0 1 32184.dat
+1 4 20 20 0 1 0 0 0 1 0 0 0 1 32184.dat
+1 25 0 40 0 1 0 0 0 1 0 0 0 1 32073.dat
+1 10 -40 40 -20 1 0 0 0 0 1 0 -1 0 32184.dat
+1 10 40 40 20 1 0 0 0 0 -1 0 1 0 32184.dat
+0 NOFILE
