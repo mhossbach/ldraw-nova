@@ -4,7 +4,7 @@
 
 ## Operational release · Shared evidence and fresh sessions
 
-Consolidated the two overlapping ledgers and duplicate fixture trees. Every recorded trial now has a verified MPD, a description and searchable part IDs in the [shared ledger](evidence.csv). Both indices link directly to techniques or symptoms. The [archive inventory](archives.md) identifies the original records separately. No new trials were run. The earlier counts below describe the collections before consolidation.
+Consolidated the two overlapping ledgers and duplicate fixture trees. Every recorded trial now has a verified MPD, a description and searchable part IDs in the [shared ledger](evidence.csv). Both indices link directly to techniques or symptoms. The [archive inventory](archives.md) identifies the original records separately. The [library revision check](validation/recognition.md#missing-ports-after-a-library-update) records a pre-existing portability limit observed during verification. No new construction trials were run. The earlier counts below describe the collections before consolidation.
 
 ## Session 03 · From individual seats to repeated layouts
 

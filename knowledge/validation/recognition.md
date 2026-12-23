@@ -48,3 +48,23 @@ A 57525 dart in 35473 at [tail Y = 6](../examples/s1/06-petal.mpd) received a co
 Both systems paired socket 3613, marked radius 8, with [53585](../examples/s3/08-ball53585.mpd), marked radius 13. The pair held with 3.50 LDU interference. Even the [size-8 plate ball](../examples/s3/08-ball3731.mpd) interfered by 1.00. The size mismatch is observable. Whether the matcher omitted a size constraint and whether the smaller socket could flex remain unresolved.
 
 Use a comparable end with a different approach before blaming the sphere. On 2739a two [axial posts](../examples/s3/44-ends100.mpd) clash by 1.34. With fixed centers and [perpendicular posts](../examples/s3/47-post90.mpd) both checks clear. At [60°](../examples/s3/47-post60.mpd) the default passes but both ends flag at 0.12. Each pose held with two matches.
+
+## Missing ports after a library update
+
+**Confirmed environment dependency.** The setup downloads the current official library. Reviewed Technic entries depend on an exact expanded geometry fingerprint. A registry entry can exist and still be unavailable for the installed shape. A flex port can also be rejected on a different revision. This is separate from the nested transform diagnostics above.
+
+During the operational checkout check, the baseline and the knowledge environment both rejected reviewed pin 2780 in the named-frame test. The registry expected a geometry digest starting `8bd50ea5`, while installed geometry gave `e46d072d`. The control beam 32523 matched its registry digest. The flex tests also reported a revision discrepancy for `2797c01-f1.dat`. These are observations for the installed library at verification time. Later releases may differ.
+
+**Action.** Check `./ldraw-agent doctor` for paths carried over from another clone. Inspect `./ldraw-agent part 2780 32523` and any `technic.unreviewed_parts` diagnostics. To check the exact gate on the installed revision, run this from the checkout root after setup.
+
+```sh
+.venv/bin/python - <<'PY'
+from ldraw_tools.common import get_parts
+from ldraw_tools.technic import definition, reviewed
+parts = get_parts()
+for code in ("2780", "32523"):
+    print(code, "registered", reviewed(code), "accepted", definition(parts.geometry(code)) is not None)
+PY
+```
+
+If a named port is unavailable, record that limitation and inspect actual geometry. Do not infer that the part lacks a physical hole or force a named joint by changing registry data.

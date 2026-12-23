@@ -15,7 +15,9 @@ def require(ok, message):
 
 def links():
     count = 0
-    for page in ROOT.rglob("*.md"):
+    repo = ROOT.parent
+    pages = [repo / "AGENTS.md", repo / "README.md", repo / "docs/play-with-bricks/README.md"]
+    for page in [*pages, *ROOT.rglob("*.md")]:
         for target in re.findall(r"\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
             if target.startswith(("https://", "http://")):
                 continue

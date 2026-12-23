@@ -15,6 +15,7 @@ Use the symptom to select a check. A successful command, a recognized joint, uno
 | Hinge disappears when folded | [Check the physical pivot and recognition angle](recognition.md#recognition-changes-with-hinge-angle) | Recognition limit observed |
 | Centered stud missing | [Compare the center and corner seats](recognition.md#center-seat-missing-from-one-graph) | Recognition disputed |
 | Deeper seat registers but collides | [Check shoulders and steps](recognition.md#a-deeper-placement-gains-a-match-and-collides) | Profile coverage uncertain |
+| Reviewed port absent after setup | [Compare installed geometry with the registry](recognition.md#missing-ports-after-a-library-update) | Revision dependency |
 | MPD has transform warnings | [Locate the rejected feature](recognition.md#internal-transform-warnings) | Partial coverage |
 | Assembly passes with interference | [Separate body checks from material sampling](clearance.md#matched-joints-can-coexist-with-real-interference-in-the-model) | Coverage limitation |
 | Small clash varies with pin rotation | [Compare angles and thresholds](clearance.md#angle-dependent-residuals) | Effect observed, cause suspected |
