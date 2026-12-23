@@ -10,7 +10,7 @@ from ldraw import Parts, Model, Piece, Vector
 
 from conftest import mpd, ref
 from ldraw_tools.builder import build_plan, rotation, serialize_mpd
-from ldraw_tools.common import ROOT, get_parts, jsonable, shadow_paths
+from ldraw_tools.common import get_parts, jsonable, shadow_paths
 from ldraw_tools.connectivity import (apply_snap, connection_report, inspect_connections,
                                       snap_report)
 from ldraw_tools.geometry import analyze_geometry
@@ -279,12 +279,3 @@ def test_real_primitive_snap_without_shadows(official):
     report = snap_report(m, catalog, 1, 0)
     assert report['candidates'] and report['candidates'][0]['contact_status']=='confirmed'
     assert report['metadata']['coverage']=='partial'
-
-
-def test_supplied_snap_plan(official):
-    from ldraw_tools.builder import load_plan
-    _, m, diagnostics = build_plan(load_plan(ROOT/'examples/plan-basics/shadow-snap.plan.json'), official)
-    assert not diagnostics
-    report = analyze_geometry(m, official)
-    assert report['occurrence_count']==3 and report['optimistic_component_count']==1
-    assert not report['diagnostics']

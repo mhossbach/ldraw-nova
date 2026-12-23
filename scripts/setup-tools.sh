@@ -60,7 +60,8 @@ if [ ! -f data/ldraw/LDConfig.ldr ] || [ ! -d data/ldraw/parts ] || [ ! -d data/
     exit 2
   fi
   fetch https://library.ldraw.org/library/updates/complete.zip "$tmp/complete.zip"
-  unzip -q "$tmp/complete.zip" -d "$tmp/library"
+  # complete.zip also ships assembled example models; install the library without them.
+  unzip -q "$tmp/complete.zip" -x 'ldraw/models/*' -d "$tmp/library"
   test -f "$tmp/library/ldraw/LDConfig.ldr"
   test -d "$tmp/library/ldraw/parts"
   test -d "$tmp/library/ldraw/p"

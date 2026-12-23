@@ -1,7 +1,9 @@
 # Model selector
 
-Find an annotated model in `data/models-annotated/` by set number or description,
-look at it in 3D and copy a construction-reference prompt for the Nova agent.
+Search local `.mpd` files by name or description, view a model in 3D and copy its
+repository-relative path. No models are bundled. To populate the list, place your
+files in `data/models-annotated/` and restart the selector. A missing or empty
+model directory produces an empty list.
 
 Adapted from `ldraw-mecha/model-selector/`. The viewer assets use the same
 pinned ldraworg-library revision as Mecha; their licence is installed alongside them.
@@ -12,8 +14,9 @@ pinned ldraworg-library revision as Mecha; their licence is installed alongside 
 ./model-selector.sh --index-only          # rebuild the index without serving
 ```
 
-Python 3.10+ standard library only. It needs `data/ldraw` and `bin/ldbi-viewer/`,
-both installed by `./setup.sh` ([docs/setup.md](../docs/setup.md)).
+With Python 3.10+ you can run `python3 model-selector/serve.py --index-only` or
+serve an empty catalog without viewer assets. To serve models in 3D, install
+`data/ldraw` and `bin/ldbi-viewer/` with `./setup.sh` ([setup guide](../docs/setup.md)).
 
 The launcher resolves paths from this checkout and works from other working
 folders. `python3 model-selector/serve.py` also works with the standard library.
@@ -23,13 +26,12 @@ when your shell points to another project's library. The annotated model catalog
 always comes from this checkout. A missing dependency reports the setup command.
 
 The server binds only to localhost; it does not publish a website. Stop it with
-Ctrl+C. Search, rendering, sorting and copy prompts run locally without API keys.
+Ctrl+C. Search, rendering, sorting and copying paths run locally without API keys.
 
 ## What it does
 
 1. **Index.** Every start rewrites `output/model-selector/models-annotated.json`
-   with one `{name, path, url, description, parts}` entry per `data/models-annotated/*.mpd`
-   (about 1 s for 1,821 models).
+   with one `{name, path, url, description, parts}` entry per `data/models-annotated/*.mpd`.
    - **description:** if a file starts with `0 FILE`, the second line; otherwise the
      first line. The leading `0 ` is removed.
    - **parts:** the parts in the built model, counted the way the 3D viewer does. It
@@ -54,8 +56,7 @@ Ctrl+C. Search, rendering, sorting and copy prompts run locally without API keys
 - **Search**: one box filters as you type. Matches are highlighted.
   - Every word must match the name or the description, in any order.
   - Case and accents are ignored.
-  - A misspelled word (4+ letters, no digits) finds near matches (`defnder` finds
-    Defender), but only when it matches nothing exactly.
+  - A misspelled word (4+ letters, no digits) finds near matches, but only when it matches nothing exactly.
   - Esc clears it. `/` jumps to it from anywhere on the page; this shortcut has no
     on-screen hint.
 - **Sort by**:
@@ -63,19 +64,17 @@ Ctrl+C. Search, rendering, sorting and copy prompts run locally without API keys
     starting with the query, then the description containing it, then typo matches.
   - **Fewest parts (simplest)** and **Most parts (most complex)**: the part count is
     a rough guide to how complex a model is.
-  - **Name**: natural order, so `2531-1` comes before `10001-1`.
+  - **Name**: natural order.
   - Ties and an empty search are listed by name.
 - The query and the sort are kept in `?q=` and `?sort=`, so a reload or a shared link
   keeps them.
 - **Results**: one card per model with its name, part count, full description,
-  **View 3D** and **Copy prompt**. Copy prompt puts
-  `Use the following model as a construction reference: data/models-annotated/42000-1.mpd` (the model's
-  repository-relative path) on the clipboard and shows "Prompt copied to clipboard".
+  **View 3D** and **Copy path**. Copy path puts just the repository-relative model path on the clipboard.
 - **3D viewer** opens in a modal (✕, Esc or a click outside closes it). It is
   ldraw-nova's viewer, trimmed:
   - Rendering: Normal, High and Poly.
   - Camera: Inspect and Walk, plus Reset view.
-  - Buttons: `.mpd` download and Copy prompt. Copy prompt asks the selector page, through
+  - Buttons: `.mpd` download and Copy path. Copy path asks the selector page, through
     `postMessage`, to show the same message. When the viewer is opened on its own, its
     status line shows it.
   - Removed: GLB loading, `.glb` download and animation playback. The header

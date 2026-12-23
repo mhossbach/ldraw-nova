@@ -27,6 +27,7 @@ printf '%s|%s|%s|%s|%s\n' "$UV_TOOL_DIR" "$UV_TOOL_BIN_DIR" "$UV_CACHE_DIR" "$UV
         z.writestr('ldraw/LDConfig.ldr', '0 fixture\n')
         z.writestr('ldraw/parts/3001.dat', '0 brick\n')
         z.writestr('ldraw/p/stud.dat', '0 stud\n')
+        z.writestr('ldraw/models/unwanted.ldr', b'')
     bun_zip = tmp_path / 'bun.zip'
     with zipfile.ZipFile(bun_zip, 'w') as z:
         z.writestr('bun-test/bun', '#!/bin/sh\necho 1.4.4\n')
@@ -49,7 +50,9 @@ esac
                DOWNLOAD_LOG=str(tmp_path / 'download.log'))
     command = ['sh', str(project / 'scripts/setup-tools.sh')]
     subprocess.run(command, cwd=tmp_path, env=env, check=True, capture_output=True)
-    assert (project / 'data/ldraw/parts/3001.dat').exists()
+    assert (project / 'data/ldraw/parts/3001.dat').is_file()
+    assert (project / 'data/ldraw/p/stud.dat').is_file()
+    assert not (project / 'data/ldraw/models/unwanted.ldr').exists()
     installs = (tmp_path / 'install.log').read_text().splitlines()
     assert len(installs) == 5
     for row in installs:

@@ -1,4 +1,4 @@
-"""Small reproductions of the tiger's surface and the competing edits on a roof."""
+"""Run selection across orientations, steps, colours and competing edits."""
 from collections import Counter
 
 import pytest
@@ -6,7 +6,6 @@ from ldraw import Model, Piece, Vector
 
 from ldraw_tools import design_lint as design
 from ldraw_tools.builder import rotation
-from ldraw_tools.common import ROOT
 from ldraw_tools.lint_appearance import slope_matches
 from ldraw_tools.lint_runs import SLOPES, SLOPE, SUPPORTED, discover
 from ldraw_tools.report import lint_summary
@@ -14,7 +13,6 @@ from test_design_lint import plan_file, row, section
 
 
 def strip(n=4):
-    # The long strip reproduces one cheek. The wider plate extends past the strip.
     support = row('support', '4282' if n > 4 else '3710', [0, 0, 10 if n > 4 else 0])
     x = -150 if n > 4 else -30
     return section([[support], [row(f's{i}', '54200', [x + 20*i, 0, 0]) for i in range(n)]])
@@ -44,8 +42,8 @@ def test_reviewed_profiles(official, name):
 
 
 @pytest.mark.parametrize('n,savings', [(4,3), (13,9)])
-def test_tiger_run(tmp_path, official, n, savings):
-    path = plan_file(tmp_path/'tiger.json', strip(n))
+def test_adjacent_slope_runs(tmp_path, official, n, savings):
+    path = plan_file(tmp_path/'strip.json', strip(n))
     original = path.read_bytes()
     report = design.lint(path, official)
     assert report['validation']['checks_passed']
@@ -116,17 +114,6 @@ def test_selected_runs_leave_installed_plates_intact(tmp_path, official, monkeyp
     assert revised['optimization']['combined']['status'] == 'checked'
     assert revised['optimization']['parts_saved'] == 3
     assert revised['cantilever'] == screen
-
-
-def test_roof_preserves_authored_seats(official):
-    report = design.lint(ROOT/'examples/recipes/roof-slope-row.plan.json', official)
-    assert len(report['candidates']) == 3
-    assert report['optimization']['parts_saved'] == 2
-    assert report['optimization']['combined']['occupied_sites'] == 16
-    for c in selected(report):
-        assert len(c['source_review']) == 2
-        assert c['replacement']['ref'] == '3037.dat'
-        assert c['status'] == 'conditional'
 
 
 def test_mixed_widths_and_rotated_copies(tmp_path, official):

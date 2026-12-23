@@ -7,7 +7,7 @@ import pytest
 
 from ldraw_tools.builder import build_plan, check_schema, load_plan
 from ldraw_tools.cli import parser, run
-from ldraw_tools.common import ROOT
+from conftest import pinned_beams
 from ldraw_tools.workflow import build_checked, review
 
 
@@ -17,13 +17,13 @@ def assembly(ref='route.ldr'):
 
 
 @pytest.fixture
-def flex_env(tmp_path, monkeypatch):
+def flex_env(tmp_path, monkeypatch, hose_constraints):
     pytest.importorskip('lsynth_nova')
     from ldraw_tools import flex, flex_workflow
     monkeypatch.setattr(flex, 'CACHE', tmp_path / 'cache')
     monkeypatch.setattr(flex_workflow, 'CACHE', tmp_path / 'cache')
     source = tmp_path / 'route.ldr'
-    source.write_bytes((ROOT / 'examples/flex-basics/hose.ldr').read_bytes())
+    source.write_bytes(hose_constraints.encode())
     calls = []
     original = flex.subprocess.run
 
@@ -131,11 +131,9 @@ def test_cached_synthesis_does_not_bypass_library_validation(flex_env, official,
     assert len(calls) == 1 and output.read_bytes() == raw
 
 
-@pytest.mark.parametrize('name', ['hose', 'band', 'chain'])
-def test_declared_flex_matches_existing_builder(flex_env, official, name):
+def test_declared_flex_matches_existing_builder(flex_env, official):
     from ldraw_tools.flex import build
     source, output, _ = flex_env
-    source.write_bytes((ROOT / f'examples/flex-basics/{name}.ldr').read_bytes())
     build(source, output, official, namespace='route')
     legacy = assembly()
     legacy['assets'] = [str(output)]
@@ -166,41 +164,9 @@ def test_review_freezes_constraints_and_flex_evidence(flex_env, official):
     assert not (folder / 'model.mpd').exists()
 
 
-def test_press_automatic_assets_keep_reviewed_model_byte_for_byte(flex_env, official):
-    plan = load_plan(ROOT / 'examples/pneumatic-press/press.plan.json')
-    plan['assets'] = [dict(source=str(ROOT / 'examples/pneumatic-press/hoses.ldr'),
-                          namespace='press-hoses', checks=dict(min_radius=15, min_separation=10))]
-    text, _, report = build_checked(plan, official, contacts='none')
-    assert report['checks_passed']
-    assert text.encode() == (ROOT / 'examples/pneumatic-press/press.mpd').read_bytes()
-
-
-def test_technic_export_reviews_contract_automatically(tmp_path, official, monkeypatch):
-    monkeypatch.setattr('ldraw_tools.cli.get_parts', lambda *a, **k: official)
-    path = tmp_path / 'frame.plan.json'
-    result, status = run(parser().parse_args(['technic', 'plan', 'box-chassis', '--output', str(path)]))
-    assert status == 0
-    plan = load_plan(path)
-    assert plan['sections'][0]['structure'] == str(Path(result['contract']).resolve())
-    reviewed, status = review(path, official, official.path.parent, renders=False, contacts='none')
-    assert status == 0
-    validation = json.loads((Path(reviewed['output']) / 'validation.json').read_text())
-    assert validation['structure']['box-chassis.ldr']['checks_passed']
-    assert 'structure/1.json' in reviewed['artifacts']
-    # Required mounts are checked even when generic contacts are disabled.
-    contract = json.loads(Path(result['contract']).read_text())
-    contract.pop('model_sha256')
-    contract['required_joints'].append({'between': [0, 1], 'minimum': 100})
-    Path(result['contract']).write_text(json.dumps(contract))
-    _, _, failed = build_checked(load_plan(path), official, contacts='none')
-    assert not failed['checks_passed']
-    assert any(d['code'] == 'technic.missing_required_joint' for d in failed['diagnostics'])
-
-
 def test_stale_automatic_contract_is_never_ignored(tmp_path, official):
-    from ldraw_tools.technic_recipes import structure_plan
-    plan, contract = structure_plan('box-chassis')
-    contract['model_sha256'] = '0' * 64
+    plan = pinned_beams()
+    contract = dict(version=1, model_sha256='0' * 64)
     target = tmp_path / 'contract.json'
     target.write_text(json.dumps(contract))
     plan['sections'][0]['structure'] = str(target)
@@ -234,20 +200,20 @@ def test_flex_cli_infers_output_and_supports_checked_limits(flex_env, official, 
 
 def test_included_structure_uses_its_own_occurrence_indices(tmp_path, official):
     import hashlib
-    from ldraw_tools.technic_recipes import structure_plan
-    child, contract = structure_plan('box-chassis')
+    child = pinned_beams()
+    contract = dict(version=1, required_joints=[dict(between=[0, 1])])
     _, model, _ = build_plan(child, official)
     contract['model_sha256'] = hashlib.sha256(model.to_ldraw().encode()).hexdigest()
     child['sections'][0]['structure'] = 'joints.json'
     (tmp_path / 'child.json').write_text(json.dumps(child))
     (tmp_path / 'joints.json').write_text(json.dumps(contract))
-    root = assembly('box-chassis.ldr')
+    root = assembly('main.ldr')
     root['includes'] = ['child.json']
     root['sections'][0]['steps'][0].insert(0, dict(id='unrelated', ref='3001.dat', colour=4, at=[500, 0, 0]))
     (tmp_path / 'root.json').write_text(json.dumps(root))
     _, _, report = build_checked(load_plan(tmp_path / 'root.json'), official, contacts='none')
     assert report['checks_passed']
-    assert report['structure']['box-chassis.ldr']['joint_count'] == 24
+    assert report['structure']['main.ldr']['joint_count'] == 2
 
 
 def test_source_edit_during_measurement_prevents_publication(flex_env, official, monkeypatch):

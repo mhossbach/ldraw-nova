@@ -18,16 +18,8 @@ If you cite this work in writing, a suggested citation can be found at:
 
 > anteloc. *ldraw-nova - Agent tooling for generative LEGO model building, powered by Jev*. GitHub repository, 2026.
 
-## Technic construction knowledge
+## Experimental branch
 
-The Technic design guide, pattern notes and `examples/technic-studies` adapt
-Carlos Antelo's **ldraw-mecha** documentation and examples (2026), licensed under
-CC BY-SA 4.0. The source project is https://github.com/anteloc/ldraw-mecha.
-Changes include construction-focused summaries, explicit source qualifications,
-Nova workflow integration and new design prompts. Three source previews are
-retained unchanged, and `examples/gear-drive/motion/` keeps the unchanged reports and two
-posed renders of its motion check of the gear-drive starter. [The study index](examples/technic-studies/README.md) and
-[source manifest](examples/technic-studies/sources.json) record exact provenance.
-
-The underlying 42083/42110 LDraw models credit Philippe Hurbain [Philo] and retain
-their CCAL 2.0 notices. Documentation reuse does not replace model or part licences.
+This branch omits the construction studies and their model and image assets.
+The retained tools and data keep their upstream attribution. Documentation
+licensing does not replace the licences of parts, connectors or dependencies.

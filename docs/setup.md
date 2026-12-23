@@ -58,13 +58,13 @@ then run `./setup.sh --check`, which repeats the test render without reinstallin
 | bun | 1.4.4 | `bin/bun` |
 | mpd2glb | 0.9.1 | `bin/mpd2glb.mjs`, run through `scripts/mpd2glb.sh` |
 | Model selector viewer | ldraworg-library `a38efc7` | `bin/ldbi-viewer/` |
-| Official LDraw library | current `complete.zip` | `data/ldraw/` |
+| Official LDraw parts and primitives | current `complete.zip`, excluding `ldraw/models/` | `data/ldraw/` |
 | Nova and test dependencies | `uv.lock` | `.venv/` |
 
 Tool environments live in `bin/uv-tools/`, downloaded Python in `bin/python/`,
 and uv's cache in `.cache/uv/`. All are ignored by Git. Only `bin/.gitkeep` is
-tracked in `bin/`. The supplied `data/ldraw-info.db` and annotated sources remain
-project data; setup does not replace them or download another database.
+tracked in `bin/`. Setup does not replace the supplied `data/ldraw-info.db` or
+connector shadows. It does not install a model collection, building guides or agent skills.
 
 Setup supports macOS and Linux on arm64/x86_64, and Windows through WSL2.
 It needs `curl`, `tar`, `unzip` and network access to the pinned GitHub releases
@@ -73,8 +73,8 @@ the specification text is committed in `docs/ldraw-specs.pages.json` and `pdftot
 On headless Linux, provide a display for LeoCAD such as Xvfb; on WSL, use WSLg.
 
 Setup reinstalls the five tools from uv's cache, reuses matching uv, bun, mpd2glb and an
-existing complete library, syncs Nova with `--locked`, then runs Nova doctor,
-index, a PDF extraction check, xray doctor, and the model selector index. A failed prerequisite stops
+existing library, syncs Nova with `--locked`, then runs Nova doctor,
+the parts index, a PDF extraction check and xray doctor. A failed prerequisite stops
 setup; fix it and rerun. Inspect xray's `renders` and `errors` fields before
 rendering. To refresh the library, move `data/ldraw` aside and rerun. Extraction
 is staged under `.cache` before publication; incomplete existing libraries are
@@ -116,10 +116,7 @@ shadows; Nova automatically uses its supplied `data/offLibShadow`, while xray
 needs `--shadow data/offLibShadow` to inspect with those same shadows.
 
 Jev requires `TYPESAFE_API_KEY` if you want semantic search; set it yourself in your shell.
-Local knowledge search and explicit `discover search --engine fts` work without it.
-The annotator needs no provider credentials when the agent working in this repository does
-the annotation, as in [annotate with your own agent](https://github.com/anteloc/ldraw-annotator-nova#annotate-with-your-own-agent);
-see also the [annotation guide](agent/guides/annotate-models.md).
+Use `./ldraw-agent discover search parts QUERY --engine fts` for local search without credentials.
 Neither installation nor verification makes paid model calls.
 
 Change tool versions in `scripts/setup-tools.sh`. The selector viewer pin is
@@ -160,7 +157,7 @@ and is retained by ordinary environment syncing.
 
 ## Model selector
 
-Setup includes a model selector for Nova's construction references. Launch it from the project root:
+Setup installs the viewer assets, not a catalog. The selector opens with an empty list unless you supply your own files. Launch it from the project root:
 
 ```sh
 ./model-selector.sh
@@ -168,16 +165,8 @@ Setup includes a model selector for Nova's construction references. Launch it fr
 ./model-selector.sh --port 9000 --no-open
 ```
 
-The default address is `http://127.0.0.1:8770/`. Search annotated models, sort by
-part count, inspect them in 3D, download MPDs, and copy a prompt with the local
-model path. See [the selector guide](../model-selector/README.md).
-
-The Python server and pages are tracked in `model-selector/`; downloaded
-ldbi/three.js assets and their licence live in ignored `bin/ldbi-viewer/`.
-The generated catalog lives in ignored `output/model-selector/` and is rebuilt
-by setup and each server start. No Bun, Node, GLB converter, account, or API key
-is needed. Library precedence matches Nova (`--library`, `LDRAW_DIR`, `LDRAWDIR`,
-then `data/ldraw`); annotated models always come from this repository.
+The default address is `http://127.0.0.1:8770/`. The selector builds its local
+index on startup; see [the selector guide](../model-selector/README.md).
 
 ## Optional description snapshot for regex search
 
@@ -185,6 +174,5 @@ Run `./ldraw-agent export-parts-descriptions` to create the Git-ignored
 `data/parts-descriptions-full.tsv` if absent. It is a complete UTF-8 snapshot of
 `PARTS_DESCRIPTIONS`, not another authoritative source. Existing exports remain
 untouched unless `--force` is supplied; refresh after updating the DB.
-[Part-information methods](agent/guides/part-information.md) cover regex, SQL,
-FTS, Jev, categories and dimensions. Informational part commands require no
+Informational part commands require no
 installed LDraw library; explicit geometry inspection and model building do.

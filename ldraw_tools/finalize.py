@@ -1,4 +1,4 @@
-"""Delivery metadata for a built model (docs/agent/cards/review.md#deliver).
+"""Delivery metadata for a built model.
 
 The plan writes the author, `0 !LICENSE CC-BY-NC` and the `[AI-GENERATED] `
 title; it has no field for the licence explanation or the keywords. `finalize`

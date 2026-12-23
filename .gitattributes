@@ -1,3 +1,8 @@
-# MPD examples intentionally retain the specification's CRLF byte endings.
+# Unix entry points must also run from Windows checkouts under WSL.
+*.sh text eol=lf
+/ldraw-agent text eol=lf
+/ldraw-xray text eol=lf
+
+# Preserve the exact bytes of multipart documents.
 *.mpd -text whitespace=cr-at-eol
 *.glb filter=lfs diff=lfs merge=lfs -text

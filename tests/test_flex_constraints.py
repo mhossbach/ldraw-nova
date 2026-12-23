@@ -1,35 +1,20 @@
 """Constraint authoring and repairs must be independent of a particular model."""
-import importlib.util
-from functools import lru_cache
 
 import numpy as np
 import pytest
 
 pytest.importorskip('lsynth_nova', reason='Install the engine with ./setup.sh')
 
+from conftest import straight_hose
 from ldraw_tools import flex
 from ldraw_tools.cli import parser, run
-from ldraw_tools.common import ROOT
-from ldraw_tools.flex_authoring import Endpoint, Waypoint, band, document, hose, marker_matrix, placement
+from ldraw_tools.flex_authoring import Endpoint, band, document, hose, marker_matrix, placement
 from ldraw_tools.flex_constraints import check_text
-from ldraw_tools.flex_knowledge import family, guide
 from ldraw_tools.flex_review import check_asset, closest_segments, shape
-
-
-@lru_cache
-def lab():
-    spec=importlib.util.spec_from_file_location('flex_constraint_lab',ROOT/'tests/fixtures/flex-constraints/generate.py')
-    module=importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def codes(report):
     return {d['code'] for d in report['diagnostics']}
-
-
-def straight(y=0, name='line'):
-    return hose(Endpoint((0,y,0),(1,0,0),22), Endpoint((120,y,0),(-1,0,0),22), name=name)
 
 
 def built(tmp_path, official, source):
@@ -37,19 +22,6 @@ def built(tmp_path, official, source):
     src.write_bytes(document(source).encode())
     flex.build(src,dst,official)
     return src,dst
-
-
-def test_every_installed_method_and_product_has_specific_guidance():
-    cfg, _, _ = flex.engine()
-    for t in cfg.hose_types+cfg.band_types:
-        g = guide(t.type)
-        assert g['family'] == family(t.type)
-        assert g['design'] and g['inspect'] and g['constraints']
-        assert (ROOT/g['example']).exists()
-    for p in cfg.products:
-        assert guide(p.nickname)['method'] == p.method
-    with pytest.raises(ValueError, match='Unknown exact'):
-        guide('PLI_TECHNIC_AXLE_FLEXIBLE_7_typo')
 
 
 @pytest.mark.parametrize('direction', [(1,0,0),(0,1,0),(0,0,-1),(1,2,3),(-4,1,2)])
@@ -72,7 +44,7 @@ def test_roll_and_local_port_transform():
 
 
 def test_endpoint_outward_direction_is_reversed_exactly_once():
-    report = check_text(straight())
+    report = check_text(straight_hose())
     assert report['checks_passed'] and not report['diagnostics']
     frames = report['routes'][0]['frames']
     assert [f['at'][0] for f in frames] == [0,22,98,120]
@@ -162,7 +134,7 @@ def test_self_crossing_and_curvature_measurements():
 
 
 def test_actual_synthesis_and_stale_evidence(tmp_path,official):
-    src,dst=built(tmp_path,official,straight())
+    src,dst=built(tmp_path,official,straight_hose())
     r=check_asset(src,dst,min_radius=15,tube_radius=5)
     assert r['checks_passed'],r['diagnostics']
     assert r['measurements'][0]['endpoint_check'].startswith('generated sleeves')
@@ -181,14 +153,14 @@ def test_single_stretched_segment_is_a_valid_measurable_route(tmp_path,official,
 
 
 def test_asset_geometry_is_not_accepted_by_only_its_filename(tmp_path,official):
-    src,dst=built(tmp_path,official,straight())
+    src,dst=built(tmp_path,official,straight_hose())
     dst.write_text(dst.read_text()+'0 edited\n')
     with pytest.raises(ValueError,match='model_sha256'):
         check_asset(src,dst)
 
 
 def test_intersections_at_ends_are_not_exempted(tmp_path,official):
-    src,dst=built(tmp_path,official,straight()+straight(y=5,name='nearby'))
+    src,dst=built(tmp_path,official,straight_hose()+straight_hose(y=5,name='nearby'))
     r=check_asset(src,dst,min_separation=10)
     assert not r['checks_passed'] and 'flex.separation' in codes(r)
     scoped=check_asset(src,dst,min_separation=10,block=1)
@@ -204,7 +176,7 @@ def test_connector_selection_uses_real_part_frames(official):
 
 
 def test_obstacle_candidates_include_fitting_end_regions(tmp_path,official):
-    src,dst=built(tmp_path,official,straight())
+    src,dst=built(tmp_path,official,straight_hose())
     obstacle=tmp_path/'obstacle.ldr'
     obstacle.write_text('0 Obstacle\n'+placement('3001.dat',(10,-10,0))+'\n')
     r=check_asset(src,dst,obstacles=obstacle,parts=official,tube_radius=5)
@@ -214,7 +186,7 @@ def test_obstacle_candidates_include_fitting_end_regions(tmp_path,official):
 
 
 def test_length_and_short_curve_limits_are_explicit(tmp_path,official):
-    src,dst=built(tmp_path,official,straight())
+    src,dst=built(tmp_path,official,straight_hose())
     r=check_asset(src,dst,length=10,length_tolerance=1)
     assert 'flex.length' in codes(r)
     with pytest.raises(ValueError,match='finite'):
@@ -239,7 +211,7 @@ def test_links_are_addressed_by_section_and_piece_range(tmp_path,official):
 
 def test_repeated_geometry_checks_do_not_pollute_source_diagnostics(tmp_path,official):
     from ldraw_tools.flex_constraints import check
-    src,dst=built(tmp_path,official,straight())
+    src,dst=built(tmp_path,official,straight_hose())
     source_report=check(src)
     bad=check_asset(src,dst,source_report=source_report,length=1)
     assert not bad['checks_passed']
@@ -248,15 +220,6 @@ def test_repeated_geometry_checks_do_not_pollute_source_diagnostics(tmp_path,off
     src.write_text(src.read_text()+'0 edited source\n')
     with pytest.raises(ValueError,match='Stale source report'):
         check_asset(src,dst,source_report=source_report)
-
-
-def test_existing_press_is_a_geometry_regression(tmp_path,official):
-    s=ROOT/'examples/pneumatic-press/hoses.ldr'
-    dst=tmp_path/'press.mpd'
-    flex.build(s,dst,official)
-    r=check_asset(s,dst,min_radius=15,min_separation=10)
-    assert r['checks_passed'],r['diagnostics']
-    assert len(r['measurements'])==3
 
 
 def test_cli_authors_then_checks_without_requiring_a_parts_library(tmp_path,monkeypatch):
@@ -270,45 +233,3 @@ def test_cli_authors_then_checks_without_requiring_a_parts_library(tmp_path,monk
     assert run(parser().parse_args(['flex','check',str(out)]))[1]==0
     with pytest.raises(ValueError,match='exists'):
         run(args)
-
-
-@pytest.mark.parametrize('method',[t['name'].lower() for t in guide()['methods']])
-def test_every_installed_method_synthesis_fixture(tmp_path,official,method):
-    source=dict(lab().family_cases())[method]
-    assert check_text(source)['checks_passed']
-    if method=='brick_arc':
-        # Preserve the strict rigid rule even when the upstream renderer emits a reflection.
-        with pytest.raises(ValueError,match='assembly.nonrigid'):
-            built(tmp_path,official,source)
-        return
-    src,dst=built(tmp_path,official,source)
-    report=check_asset(src,dst)
-    assert report['checks_passed'],report['diagnostics']
-    assert len(report['measurements'])==1
-
-
-@pytest.mark.parametrize('name',[n for n,_ in lab().cases()])
-def test_actual_constraint_patterns_and_a_known_failure(tmp_path,official,name):
-    src,dst=built(tmp_path,official,dict(lab().cases())[name])
-    r=check_asset(src,dst,min_radius=15,tube_radius=5)
-    assert r['checks_passed'] == (name!='corner-6'),r['diagnostics']
-    if name=='corner-6': assert 'flex.bend' in codes(r)
-
-
-def test_bend_evidence_survives_rigid_rotation_and_translation(tmp_path,official):
-    from ldraw_tools.builder import rotation
-    from lsynth_nova.config import parse_type1
-    source=lab().corner(32)
-    src,dst=built(tmp_path,official,source)
-    baseline=check_asset(src,dst,min_radius=15)['measurements'][0]
-    r=np.array(rotation('y',37).rows) @ np.array(rotation('z',23).rows)
-    shift=np.array([123,-87,234])
-    lines=[]
-    for line in source.splitlines():
-        p=parse_type1(line)
-        lines.append(placement(p.type,r@p.offset+shift,r@p.orient,4) if p else line)
-    moved=tmp_path/'moved';moved.mkdir()
-    src,dst=built(moved,official,'\n'.join(lines)+'\n')
-    report=check_asset(src,dst,min_radius=15)
-    assert report['checks_passed'],report['diagnostics']
-    assert report['measurements'][0]['minimum_sampled_radius_ldu']==pytest.approx(baseline['minimum_sampled_radius_ldu'],abs=.1)

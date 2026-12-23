@@ -109,27 +109,6 @@ def test_bad_checker_output_is_execution_failure(tmp_path, monkeypatch, payload,
         mujoco_review.run_check(model, tmp_path, [], full=False, timeout=1, tool=dict(path='/fake'))
 
 
-def test_interference_to_full_gear_drive_repair(tmp_path, official):
-    from ldraw_tools.common import ROOT
-    if not mujoco_review.tool_info()['path']:
-        pytest.skip('Requires the installed checker')
-    plan = json.loads((ROOT / 'examples/gear-drive/construction.plan.json').read_text())
-    path = tmp_path / 'gear.plan.json'
-    path.write_text(json.dumps(plan))
-    fast, status = review(path, official, library_path(), renders=False)
-    assert status == 1 and fast['mujoco']['clashes'] == 2 and 'held_s' not in fast['mujoco']
-    full, status = review(path, official, library_path(), mujoco=True, renders=False)
-    assert status == 1 and full['mujoco']['failed_stage'] == 'interference'
-    fix = full['mujoco']['first_fix']
-    assert fix['edit']['comment'].startswith('base:') and fix['move_ldu'] == [0, 0, 10]
-    section = next(s for s in plan['sections'] if s['name'] == fix['edit']['section'])
-    base = next(p for step in section['steps'] for p in step if p['id'] == 'base')
-    base['at'][2] += 10
-    path.write_text(json.dumps(plan))
-    fixed, status = review(path, official, library_path(), mujoco=True, renders=False)
-    assert status == 0 and fixed['mujoco']['held_s'] >= 5
-
-
 def test_board_failure_preserves_physics_failure(tmp_path, official, monkeypatch):
     if not mujoco_review.tool_info()['path']:
         pytest.skip('Requires the installed checker')

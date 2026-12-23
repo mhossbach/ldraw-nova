@@ -1,10 +1,7 @@
-import copy
 import pytest
 
 from ldraw_tools.builder import build_plan
 from ldraw_tools.catalog import resolve_colour, resolve_part, search_catalog
-from ldraw_tools.details import RECIPES, detail_plan, palette_report
-from ldraw_tools.geometry import analyze_geometry
 
 
 def test_catalog_symbols_are_real_and_do_not_import_py4bricks(official):
@@ -29,33 +26,6 @@ def test_legacy_entries_are_explicit_and_results_bounded(official):
     assert all(r['available'] and not r['legacy_or_internal'] for r in report['results'])
     with pytest.raises(ValueError,match='Unknown category'):
         search_catalog(official,'parts',category='imaginary')
-
-
-def test_symbolic_plan_is_not_mutated_and_builds_numeric_mpd(official):
-    plan=detail_plan('arched-window');before=copy.deepcopy(plan)
-    text,model,d=build_plan(plan,official)
-    assert plan==before and not any(x['severity']=='error' for x in d)
-    assert any(p.reference=='3307.dat' for p in model.pieces)
-    assert all(not p.reference.startswith('@') for p in model.pieces)
-    assert model.pieces[0].colour.code==15
-
-
-@pytest.mark.parametrize('name',list(RECIPES))
-def test_details_resolve_geometry_and_avoid_body_collisions(official,name):
-    _,model,d=build_plan(detail_plan(name),official)
-    report=analyze_geometry(model,official)
-    assert report['complete']
-    assert not [x for x in d+report['diagnostics'] if x['severity']=='error']
-    if name=='striped-awning':
-        # A one-stud beam under the slope's rear closed area missed every socket.
-        assert report['contact_count']>=8 and report['optimistic_component_count']==1
-
-
-def test_palette_values_are_from_installed_ldconfig(official):
-    p=palette_report(official,'botanical-bookshop')['botanical-bookshop']
-    assert p['resolved']['shopfront']['code']==288
-    assert p['roles']['shopfront']=='@colours.Dark_Green'
-    assert p['resolved']['glass']['alpha']==128  # Supplied snapshot incorrectly says 255.
 
 
 def test_catalog_reads_literals_without_executing_generated_modules(parts,monkeypatch,tmp_path):

@@ -84,7 +84,7 @@ def parser():
     p = argparse.ArgumentParser(
         description="Build and review LDraw assemblies from JSON plans. Reports are JSON.",
         epilog="Start with AGENTS.md: build PLAN, then review PLAN --outdir DIR. Specialist commands are hidden "
-               "from this list and documented in their guides: " + ", ".join(sorted(SPECIALIST)) + ".")
+               "from this list; use COMMAND --help: " + ", ".join(sorted(SPECIALIST)) + ".")
     p.add_argument("--library", help="LDraw parts library root (default LDRAW_DIR, then LDRAWDIR, then data/ldraw)")
     shadows = p.add_mutually_exclusive_group()
     shadows.add_argument("--shadow", action="append", help="LDCad directory/zip/csl; repeatable, replaces LDRAW_SHADOW or ./data/offLibShadow")
@@ -93,7 +93,7 @@ def parser():
     c = commands.add_parser("flex", help="Synthesize flexible MPD assets with lsynth-nova")
     flex = c.add_subparsers(dest="flex_command", required=True)
     flex.add_parser("types", help="List synthesis types, products and constraint parts")
-    f = flex.add_parser('guide', help='Family-specific authoring, inspection and repair guidance')
+    f = flex.add_parser('guide', help='Inspect installed synthesis methods and their constraints')
     f.add_argument('type', nargs='?')
     f = flex.add_parser('hose', help='Author visible constraints from two outward-facing endpoints')
     f.add_argument('--start', nargs=3, type=float, required=True)
@@ -228,7 +228,7 @@ def parser():
         d.add_argument('--limit', type=positive, default=8)
         d.add_argument('--diversify', choices=['source','none'], default='source')
     d = ships.add_parser('brief', help='Define spacecraft intent and compare references before selecting construction')
-    d.add_argument('archetype', choices=['starfighter','freighter','capital-ship'])
+    d.add_argument('archetype')
     d.add_argument('--output')
     d.add_argument('--force', action='store_true')
     d = ships.add_parser('export', help='Export an explicitly selected construction; original scope and evidence gates apply')
@@ -310,7 +310,7 @@ def parser():
     v.add_argument("name", nargs="?")
     v = vehicle_commands.add_parser("details", help="List or export dedicated vehicle fitting recipes")
     v.add_argument("name", nargs="?")
-    v.add_argument("--palette", default="heritage-racing")
+    v.add_argument("--palette")
     v.add_argument("--output", help="Write an editable detail JSON plan")
     v.add_argument("--force", action="store_true")
     v = vehicle_commands.add_parser("plan", help="Export an editable vehicle plan and its design brief")
@@ -321,7 +321,10 @@ def parser():
     v = vehicle_commands.add_parser("check", help="Review supported vehicle interfaces in a selected family profile")
     v.add_argument("file")
     v.add_argument("--profile", choices=["road", "motorcycle", "watercraft", "aircraft"], default="road")
-    v.add_argument("--recipe", choices=["touring-motorcycle", "harbour-launch", "courier-jet"], help="Opt in to dedicated-part requirements for this exact recipe")
+    v.add_argument("--recipe", metavar="FILE.json", help="Optional user-supplied interface contract; none is bundled. "
+                   "Schema: ldraw_tools/data/vehicle-recipe.schema.json. Set profile to match --profile and "
+                   "required to a role-to-part-code object (lowercase, no .dat). Optional arrays: mates and axles "
+                   "[source, target, local LDU offset], symmetric_pairs [left, right], orientations [code, 3x3 rotation].")
     v.add_argument("--ground-y", type=float, default=0)
     v.add_argument("--report")
     v.add_argument("--limit", type=positive, default=100)
@@ -338,7 +341,7 @@ def parser():
     c = commands.add_parser("design", help="Role-based palettes and reusable architectural detail plans")
     c.add_argument("kind", choices=["palettes", "details"])
     c.add_argument("name", nargs="?")
-    c.add_argument("--palette", default="botanical-bookshop")
+    c.add_argument("--palette")
     c.add_argument("--output", help="Write a detail JSON plan")
     c.add_argument("--force", action="store_true")
     c = commands.add_parser("part-board", help="Render 1–12 real part candidates into an offline visual shortlist")
@@ -610,6 +613,49 @@ def run(args):
                 atomic_write(target, dumps(brief)+'\n')
             return brief, 0
         return export_spaceship(args.name, args.outdir, force=args.force), 0
+    # Browsing a catalogue (including an empty one) needs neither geometry nor a model index.
+    if args.command == 'mechanism' and args.mechanism_command == 'list':
+        from .examples import search_examples
+        return search_examples(family='mechanism', limit=100), 0
+    if args.command == 'discover' and args.discovery_command == 'recipe':
+        from .reference_recipes import RECIPES
+        if args.name is None:
+            if args.output:
+                raise ValueError('Choose a recipe name to export')
+            return RECIPES, 0
+        if args.name not in RECIPES:
+            raise ValueError(f'No bundled reference recipe: {args.name}')
+    if args.command == 'technic' and args.technic_command in {'list', 'plan'}:
+        from .technic_recipes import RECIPES
+        if args.technic_command == 'list':
+            return RECIPES, 0
+        if args.name not in RECIPES:
+            raise ValueError(f'No bundled structural recipe: {args.name}')
+    if args.command == 'vehicle' and args.vehicle_command in {'list', 'plan', 'details'}:
+        from .vehicles import DESIGNS
+        from .vehicle_details import DETAILS
+        records = DETAILS if args.vehicle_command == 'details' else DESIGNS
+        if not getattr(args, 'name', None):
+            if getattr(args, 'output', None):
+                raise ValueError('Choose a vehicle detail name to export')
+            return records, 0
+        if args.name not in records:
+            raise ValueError(f'No bundled vehicle {args.vehicle_command}: {args.name}')
+    vehicle_recipe = None
+    if args.command == 'vehicle' and args.vehicle_command == 'check' and args.recipe is not None:
+        from .vehicle_review import VehicleRecipe
+        vehicle_recipe = VehicleRecipe.load(args.recipe, args.profile)
+    if args.command == 'design':
+        from .details import RECIPES, palettes
+        records = palettes() if args.kind == 'palettes' else RECIPES
+        if args.output and args.kind == 'palettes':
+            raise ValueError('--output is for detail plans')
+        if not args.name and args.output:
+            raise ValueError('Choose a detail name to export')
+        if not args.name and (not records or args.kind == 'details'):
+            return records, 0
+        if args.name and args.name not in records:
+            raise ValueError(f'Unknown {args.kind} entry: {args.name}')
     library = library_path(args.library)
     parts = get_parts(library, refresh=args.command == "index", shadows=[] if args.no_shadow else args.shadow)
     if args.command == "lint":
@@ -643,9 +689,6 @@ def run(args):
     if args.command in {'manual', 'mechanism'}:
         from .manuals import prepare_manual, review_manual, export_manual
         command = getattr(args, args.command + '_command')
-        if command == 'list':
-            from .examples import search_examples
-            return search_examples(family='mechanism', limit=100), 0
         if command == 'prepare':
             notes_path = args.notes if args.command == 'manual' else args.operation
             notes = json.loads(Path(notes_path).read_text()) if notes_path else None
@@ -670,9 +713,6 @@ def run(args):
         command = args.discovery_command
         if command == 'recipe':
             from .reference_recipes import RECIPES,recipe_plan
-            if args.name is None:
-                if args.output:raise ValueError('Choose a recipe name to export')
-                return RECIPES,0
             plan=recipe_plan(args.name,height=args.height,colour=args.colour,accent=args.accent)
             _,_,diagnostics=build_plan(plan,parts)
             if any(d['severity']=='error' for d in diagnostics):return dict(written=False,diagnostics=diagnostics),1
@@ -714,10 +754,8 @@ def run(args):
         if args.technic_command == 'catalog':
             return mechanism_catalog_command(args, parts), 0
         from .technic import parts_report
-        from .technic_recipes import RECIPES, structure_plan
+        from .technic_recipes import structure_plan
         from .technic_review import review_structure
-        if args.technic_command == 'list':
-            return RECIPES, 0
         if args.technic_command == 'gears':
             from .mechanism import gear_guide
             return gear_guide(args.teeth), 0
@@ -756,16 +794,11 @@ def run(args):
             atomic_write(Path(args.report), dumps(review)+'\n')
         return review, 0 if review['checks_passed'] else 1
     if args.command == "vehicle":
-        from .vehicles import DESIGNS, vehicle_plan, wheel_report, design_brief
-        if args.vehicle_command == "list":
-            return DESIGNS, 0
+        from .vehicles import vehicle_plan, wheel_report, design_brief
         if args.vehicle_command == "wheels":
             return wheel_report(parts, args.name), 0
         if args.vehicle_command == "details":
             from .vehicle_details import DETAILS, detail_plan
-            if not args.name:
-                if args.output:raise ValueError('Choose a vehicle detail name to export')
-                return DETAILS, 0
             plan = detail_plan(args.name, args.palette)
             _, _, diagnostics = build_plan(plan, parts)
             if any(d['severity']=='error' for d in diagnostics):
@@ -798,7 +831,7 @@ def run(args):
                                            colour=args.colour, instance_limit=args.max_instances)
         if model is None or any(d['severity']=='error' for d in diagnostics):
             return dict(checks_passed=False, diagnostics=diagnostics), 1
-        report = review_vehicle(model, parts, profile=args.profile, recipe=args.recipe, ground_y=args.ground_y, limit=args.limit,
+        report = review_vehicle(model, parts, profile=args.profile, recipe=vehicle_recipe, ground_y=args.ground_y, limit=args.limit,
                                 instance_limit=args.max_instances)
         report['diagnostics'] = diagnostics+report['diagnostics']
         report.update(file=args.file, section=args.section)
@@ -811,13 +844,9 @@ def run(args):
         return search_catalog(parts,args.kind,args.query,category=args.category,limit=args.limit,
                               include_unavailable=args.include_unavailable,max_size=args.max_size,measure=args.measure), 0
     if args.command == "design":
-        from .details import RECIPES, detail_plan, palette_report
+        from .details import detail_plan, palette_report
         if args.kind == 'palettes':
-            if args.output:raise ValueError('--output is for detail plans')
             return palette_report(parts,args.name), 0
-        if not args.name:
-            if args.output:raise ValueError('Choose a detail name to export')
-            return RECIPES, 0
         plan=detail_plan(args.name,args.palette)
         if args.output:
             if Path(args.output).exists() and not args.force:raise ValueError('Output exists; use --force')

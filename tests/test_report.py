@@ -49,8 +49,7 @@ def test_text_puts_vectors_and_matrices_on_one_line():
     assert json.loads(rendered)['nested']['a'] == {'b': [1, 2]}
 
 
-@pytest.mark.parametrize('arguments', [['colours', 'red'], ['matrix', 'y', '90'], ['profiles'],
-                                       ['knowledge', 'search', 'side stud', '--limit', '2']])
+@pytest.mark.parametrize('arguments', [['colours', 'red'], ['matrix', 'y', '90'], ['profiles']])
 def test_cli_commands_print_json_and_append_a_trace(arguments, tmp_path):
     trace = tmp_path / 'trace.jsonl'
     result = subprocess.run([sys.executable, '-m', 'ldraw_tools.cli', *arguments], cwd=ROOT, capture_output=True,

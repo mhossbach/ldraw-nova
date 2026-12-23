@@ -6,7 +6,7 @@
   A search box filters the models as you type (fuzzy: search.js); "Sort by" orders them by
   best match, fewest or most parts, or name. Each result:
   View 3D opens viewer.html (three.js/ldbi, Normal/High/Poly) in a modal;
-  Copy prompt copies "Use the following model as a construction reference: <repo-relative path>", for the chat.
+  Copy path copies the repository-relative model path.
   The viewer is an iframe so ldbi's classic globals (THREE, LDR) stay out of this page.
   The query and sort are kept in ?q= and ?sort= so a reload or a shared link keeps them.
 -->
@@ -74,7 +74,7 @@
   #sort { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line);
           border-radius: 6px; padding: 3px 6px; cursor: pointer; }
 
-  /* "Prompt copied to clipboard" */
+  /* "Path copied to clipboard" */
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); z-index: 20;
            background: var(--fg); color: var(--bg); border-radius: 8px; padding: 10px 16px;
            box-shadow: 0 6px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none;
@@ -133,10 +133,9 @@
         <rect x="21" y="1" width="9" height="6" rx="1.5" fill="var(--brick-stud)"/>
         <rect x="1" y="6" width="34" height="21" rx="3" fill="var(--brick)"/>
       </svg>
-      Choose a model to study
+      Browse local models
     </h1>
-    <p class="lead">Find an annotated model, look at it in 3D, then click
-      <strong>Copy prompt</strong> and paste the prompt in the chat to study its construction.</p>
+    <p class="lead">Search models by name or description, view them in 3D or copy their paths.</p>
   </header>
 
   <div class="search" role="search">
@@ -144,7 +143,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <label for="q" class="visually-hidden">Search models</label>
       <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
-             placeholder="Search by set number or description — e.g. 42110, crane, train">
+             placeholder="Search by name or description">
       <button id="clear" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>✕</button>
     </div>
     <div class="meta">
@@ -162,6 +161,8 @@
 
   <ol id="results"></ol>
 
+  <p id="empty-catalog" class="note" hidden>No models indexed. To see yours here, place .mpd files in
+    <code>data/models-annotated/</code> and restart the selector.</p>
   <div id="empty" class="note" hidden>
     <p>No models match “<span id="empty-q"></span>”. Check the spelling or try fewer words.</p>
     <button id="empty-clear" type="button">Clear search</button>
@@ -190,14 +191,13 @@ const ICONS = {
 };
 const $ = id => document.getElementById(id);
 const q = $('q'), sort = $('sort'), results = $('results'), modal = $('modal'), viewer = $('viewer');
-const byName = new Intl.Collator(undefined, { numeric: true }).compare;   // 2531-1 before 10001-1
+const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 const SORTS = {
   best: hits => hits,                          // search() ranks; ties (and no query) stay by name
   fewest: hits => hits.sort((a, b) => a.model.parts - b.model.parts || byName(a.model.name, b.model.name)),
   most: hits => hits.sort((a, b) => b.model.parts - a.model.parts || byName(a.model.name, b.model.name)),
   name: hits => hits.sort((a, b) => byName(a.model.name, b.model.name)),
 };
-const prompt = m => `Use the following model as a construction reference: ${m.path}`;
 let index = [], hits = [], timer, toastTimer;
 
 function button(cls, icon, label, title) {
@@ -233,14 +233,14 @@ function render() {
   hits.forEach((h, i) => {
     const m = h.model;
     const parts = el('span', 'parts', `${m.parts.toLocaleString()} part${m.parts === 1 ? '' : 's'}`);
-    parts.title = 'Bigger models take longer to animate.';
+    parts.title = 'Number of parts in the model.';
     const li = el('li', 'card',
       el('div', 'text',
         el('div', 'title', el('span', 'name mono', highlight(m.name, h.name)), parts),
         el('p', 'desc', highlight(m.description, h.description))),
       el('div', 'actions',
         button('view', 'view', 'View 3D', `Open ${m.name} in the 3D viewer`),
-        button('copy', 'copy', 'Copy prompt', `Copy “${prompt(m)}”, to paste in the chat`)));
+        button('copy', 'copy', 'Copy path', `Copy ${m.path}`)));
     li.dataset.i = i;
     frag.append(li);
   });
@@ -248,7 +248,8 @@ function render() {
 
   const total = index.length.toLocaleString(), query = q.value.trim();
   $('count').textContent = query ? `${hits.length.toLocaleString()} of ${total} models` : `${total} models`;
-  $('empty').hidden = !(query && !hits.length);
+  $('empty-catalog').hidden = index.length !== 0;
+  $('empty').hidden = !(index.length && query && !hits.length);
   $('empty-q').textContent = query;
 }
 
@@ -277,12 +278,12 @@ function toast(text, isError = false) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
 }
 
-async function copyPrompt(m) {
+async function copyPath(m) {
   try {
-    await navigator.clipboard.writeText(prompt(m));
-    toast('Prompt copied to clipboard');
+    await navigator.clipboard.writeText(m.path);
+    toast('Path copied to clipboard');
   } catch (err) {
-    toast(`Could not copy the prompt: ${err.message}`, true);
+    toast(`Could not copy the path: ${err.message}`, true);
   }
 }
 
@@ -309,10 +310,10 @@ results.addEventListener('click', e => {
   if (!b) return;
   const m = hits[b.closest('li').dataset.i].model;
   if (b.classList.contains('view')) openViewer(m);
-  else copyPrompt(m);
+  else copyPath(m);
 });
 sort.addEventListener('change', run);
-// The viewer's own Copy prompt button asks this page to show the same message.
+// The viewer's own Copy path button asks this page to show the same message.
 addEventListener('message', e => {
   if (e.source === viewer.contentWindow && e.data?.toast) toast(e.data.toast, !!e.data.error);
 });

@@ -7,30 +7,10 @@ import pytest
 
 from ldraw_tools import design_lint as design
 from ldraw_tools.collision import collision_pairs
-from ldraw_tools.common import ROOT
 from ldraw_tools.connection_adapter import connection_contacts, query_frames
 from ldraw_tools.connectivity import inspect_connections
 from ldraw_tools.geometry import InspectedConnectivity, components, profiles
 from ldraw_tools.lint_scene import LintSceneIndex
-
-
-@pytest.mark.parametrize('source,budget', [
-    ('building-fittings/porch/scene.plan.json', 100),
-    ('building-fittings/battlement/scene.plan.json', 100),
-    ('archive/building-atlas/details/market-stall/scene.plan.json', 100),
-    ('7893-boarding-stairs/7893-boarding-stairs.mpd', 100),
-    ('archive/vehicle-atlas/pickup/scene.plan.json', 100),
-    ('boombox/boombox.plan.json', 100),
-    ('copper-bean/copper-bean.mpd', 25),
-])
-def test_repository_report(official, source, budget):
-    path = ROOT / 'examples' / source
-    original = path.read_bytes()
-    reference = design.lint(path, official, max_candidates=budget, reference=True)
-    assert reference['validation']['checks_passed']
-    # Includes exact diagnostics, paths, ordered witnesses, sites, grades and budgets.
-    assert design.lint(path, official, max_candidates=budget) == reference
-    assert path.read_bytes() == original
 
 
 def scene_at(parts, placements):
@@ -103,9 +83,14 @@ def test_competing_receptacles_and_two_simultaneous_replacements(official):
     assert any(hit['status'] == 'rectangular_body_overlap' for hit in collisions)
 
 
-def test_unknown_matcher_uses_full_trial_and_keeps_validated_baseline(official, monkeypatch):
-    path = ROOT / 'examples/building-fittings/porch/scene.plan.json'
+def test_unknown_matcher_uses_full_trial_and_keeps_validated_baseline(official, monkeypatch, tmp_path):
+    from test_design_lint import plan_file, row, section
+    # Different colours keep the two pairs distinct on their shared support.
+    pairs = [row(f'cap-{x}-{z}', '3023b', [x, -8, z], colour=colour)
+             for x, colour in [(-20, 4), (20, 1)] for z in (-10, 10)]
+    path = plan_file(tmp_path/'deck.json', section([[row('support', '3001', [0, 0, 0])], pairs]))
     reference = design.lint(path, official, reference=True)
+    assert len(reference['optimization']['recommended']) == 2
     monkeypatch.setattr('ldraw_tools.contact_index.version', lambda name: 'future')
     with patch.object(design, 'connection_contacts', wraps=connection_contacts) as full:
         assert design.lint(path, official) == reference

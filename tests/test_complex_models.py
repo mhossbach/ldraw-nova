@@ -9,7 +9,7 @@ from ldraw import inspect_model
 
 from conftest import mpd, ref
 from ldraw_tools.builder import build_plan, load_plan
-from ldraw_tools.common import ROOT, atomic_write, models_path
+from ldraw_tools.common import atomic_write
 from ldraw_tools.document import (assembly_view, dependency_closure, extract_section,
                                   parse_source, physical_context, selected_source, study_model)
 from ldraw_tools.geometry import analyze_geometry
@@ -191,26 +191,6 @@ def test_auto_contacts_does_not_invent_connectivity(parts):
     assert report['occurrence_count']==501 and not report['contacts_checked']
     assert not report['instances'] and report['optimistic_component_count'] is None
     assert 'coverage.contacts_skipped' in {d['code'] for d in report['diagnostics']}
-
-
-def test_original_complex_example(official):
-    plan=load_plan(ROOT/'examples/copper-lane/scene.plan.json')
-    text,model,d=build_plan(plan,official)
-    assert not errors(d)
-    assert text.encode()==(ROOT/'examples/copper-lane/copper-lane.mpd').read_bytes()
-    report=analyze_geometry(model,official,detail='summary',contacts='none')
-    assert report['complete'] and not errors(report['diagnostics'])
-    assert report['occurrence_count']>1500
-    assert len(model.submodels)>=9
-
-
-def test_bookshop_physical_boundary_integration(official):
-    source=models_path()/'10270-1.mpd'
-    if not source.exists():pytest.skip('Annotated Bookshop reference unavailable')
-    model=parse_source(source)
-    assert len(model.submodels)+1==42
-    assert len(dependency_closure(model))==39
-    assert len(list(assembly_view(model).iter_occurrences()))==2456
 
 
 def test_renderer_materializes_embedded_parts(parts,tmp_path):

@@ -12,7 +12,7 @@ from ldraw_tools.manuals import (construction_steps, current_manual, export_manu
 
 NOTES = dict(function='Reference fixture', fixed='Base', moving='No motion tested',
     input='Unresolved', output='Unresolved', parent_context='No parent in fixture',
-    reuse_notes='Review attachments after placement')
+    reuse_notes='Fixture note')
 
 
 def test_steps_include_final_unterminated_group_and_keep_child_callouts(tmp_path, parts):
@@ -154,8 +154,8 @@ def test_single_step_renderer_and_mechanism_discovery(tmp_path, parts, monkeypat
 def test_general_construction_manual_has_its_own_notes_and_export(tmp_path, parts, monkeypatch):
     source, _, _ = study_fixture(tmp_path, parts, monkeypatch)
     folder = tmp_path/'construction'
-    notes = dict(lesson='Bond a plate across the support', construction='Two layers',
-                 interfaces='Inspect bottom sockets', parent_context='Standalone fixture', reuse_notes='Adapt the support')
+    notes = dict(lesson='User-supplied observation', construction='Fixture section',
+                 interfaces='Fixture interface', parent_context='Standalone fixture', reuse_notes='Fixture note')
     manual = prepare_manual(source, 'main.ldr', folder, parts, colour=4, notes=notes, kind='construction')
     assert manual['scope'] == 'construction-construction-study'
     assert (folder/'study-notes.json').is_file() and not (folder/'operation.json').exists()
@@ -164,7 +164,7 @@ def test_general_construction_manual_has_its_own_notes_and_export(tmp_path, part
     review_manual(folder,images=images,note='Inspected the fixture steps')
     export_manual(folder,tmp_path/'copied')
     current_manual(tmp_path/'copied')
-    assert 'What this construction teaches' in (folder/'index.html').read_text()
+    assert json.loads((tmp_path/'copied/study-notes.json').read_text())['lesson'] == notes['lesson']
 
 
 def test_overview_is_not_a_step_manual_and_requires_all_views(tmp_path, parts, monkeypatch):

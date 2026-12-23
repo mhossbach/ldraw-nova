@@ -195,6 +195,8 @@ def mine(parts, table, seconds=240):
 
 
 def main():
+    if not any(models_path().glob('*.mpd')):
+        raise SystemExit(f'No source models in {models_path()}; gear table was not written')
     parts = get_parts(shadows=shadow_paths())
     table = gears(parts)
     mined = mine(parts, table)

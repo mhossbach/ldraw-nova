@@ -30,7 +30,7 @@ def describe(mpd: Path) -> tuple[str, int]:
     """(description, parts) of one model, in a single read.
 
     The description is the line after "0 FILE"; without a "0 FILE" line it is the first line.
-    Leading blank lines are skipped (e.g. 4906-1.mpd starts with one).
+    Leading blank lines are skipped.
     parts is the number of parts in the built model, as the 3D viewer counts them: from the
     main model (see count_parts), each submodel counted once per use. A reference to a library
     part or to a part defined inside the file ("0 FILE x.dat") counts as one part."""
@@ -62,7 +62,7 @@ def ref_name(name: str) -> str:
 
 def count_parts(sections: dict) -> int:
     """Parts in the main model: the first section with references (like the viewer, which skips
-    an empty first section, e.g. 6360-1.mpd), expanding submodels (not .dat parts) recursively."""
+    an empty first section), expanding submodels (not .dat parts) recursively."""
     counts, open_ = {}, set()
 
     def count(name):
@@ -80,14 +80,14 @@ def count_parts(sections: dict) -> int:
 
 
 def build_index() -> list[dict]:
-    if not MODELS.is_dir():
-        raise ValueError(f"Model directory missing: {MODELS}")
+    if MODELS.exists() and not MODELS.is_dir():
+        raise ValueError(f"Not a model directory: {MODELS}")
     models = []
     for mpd in sorted(MODELS.glob("*.mpd")):
         description, parts = describe(mpd)
         models.append({
             "name": mpd.name,
-            "path": mpd.relative_to(ROOT).as_posix(),     # what the user gives the agent
+            "path": mpd.relative_to(ROOT).as_posix(),     # repository-relative clipboard path
             "url": f"/models/{quote(mpd.name)}",                 # what the viewer loads
             "description": description,
             "parts": parts,
@@ -158,16 +158,16 @@ def main():
         LDRAW = args.library.expanduser().resolve()
     Handler.ROUTES["/ldraw/"] = LDRAW
 
-    missing = [p for p in (LDRAW / "LDConfig.ldr", VENDOR / "js" / "ldraworgscene.js") if not p.is_file()]
-    if missing:
-        raise SystemExit(f"Missing {', '.join(str(p) for p in missing)}: "
-                         "run ./setup.sh or set --library (docs/setup.md).")
-
     models = build_index()
     print(f"Indexed {len(models)} models -> {INDEX.relative_to(ROOT)}")
 
     if args.index_only:
         return
+
+    missing = [p for p in (LDRAW / "LDConfig.ldr", VENDOR / "js" / "ldraworgscene.js") if not p.is_file()]
+    if models and missing:
+        raise SystemExit(f"Missing {', '.join(str(p) for p in missing)}: "
+                         "run ./setup.sh or set --library (docs/setup.md).")
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=str(HERE)))
     url = f"http://127.0.0.1:{server.server_port}/"

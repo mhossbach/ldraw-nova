@@ -3,6 +3,7 @@ import json
 import pytest
 from ldraw import Model, Piece, Vector
 
+from conftest import pinned_beams
 from ldraw_tools.builder import rotation
 from ldraw_tools.common import get_parts
 from ldraw_tools.connectivity import inspect_connections, snap_report, apply_snap
@@ -163,11 +164,7 @@ def test_required_second_mount_and_contract_indices(official):
 def test_assembly_order_and_geometry_revision_are_explicit(official):
     from dataclasses import replace
     from ldraw_tools.builder import build_plan
-    plan = dict(version=1, author='Tests', sections=[dict(name='main.ldr', description='Pin insertion order', steps=[
-        [dict(id='beam', ref='32523.dat', colour=4, at=[0, 0, 0])],
-        [dict(id='pin', ref='2780.dat', colour=0, at=[0, 10, 0], matrix=PIN_Y.rows)],
-        [dict(id='second', ref='32523.dat', colour=4, at=[0, 20, 0])],
-    ])])
+    plan = pinned_beams()
     _, m, ds = build_plan(plan, official)
     contract = {'version': 1, 'assembly': [{'connector': 1, 'before': [2]}]}
     assert not errors(review_structure(m, official, contract=contract))
@@ -175,20 +172,6 @@ def test_assembly_order_and_geometry_revision_are_explicit(official):
     assert 'technic.insertion_order' in errors(review_structure(m, official, contract=contract))
     g = official.geometry('32523')
     assert definition(replace(g, points=(*g.points, Vector(100, 0, 0)))) is None
-
-
-@pytest.mark.parametrize('name,levels', [('reinforced-frame', 2), ('box-chassis', 2),
-                                      ('frame-tower', 1), ('frame-tower', 3), ('service-platform', 2)])
-def test_structural_recipes_meet_declared_mounts_and_geometry(official, name, levels):
-    from ldraw_tools.technic_recipes import structure_plan
-    from ldraw_tools.builder import build_plan
-    from ldraw_tools.geometry import analyze_geometry
-    plan, contract = structure_plan(name, levels=levels)
-    _, m, diagnostics = build_plan(plan, official)
-    assert not [d for d in diagnostics if d['severity']=='error']
-    report = review_structure(m, official, contract=contract)
-    assert report['checks_passed'] and len(report['restrained_groups']) == 1
-    assert not [d for d in analyze_geometry(m, official)['diagnostics'] if d['severity']=='error']
 
 
 def test_structural_discovery_uses_selected_content_not_parent_theme():
@@ -207,17 +190,11 @@ def test_filtered_contacts_match_exhaustive_search_with_transformed_and_misalign
     from ldraw.connection_types import connection_residual
     from ldraw.inspection import ConnectionContact
     from ldraw_tools.technic import contacts, fit, MALE, Kind, Status, TOL
-    from ldraw_tools.technic_recipes import structure_plan
-    from ldraw_tools.builder import build_plan
-    plan, _ = structure_plan('frame-tower', levels=2)
-    _, original, _ = build_plan(plan, official)
     r = rotation('x', angle) * rotation('z', angle)
-    pieces = [Piece.place(p.reference, colour=p.colour, position=r*p.position+Vector(-500, 60, -140), matrix=r*p.matrix)
-              for p in original.pieces]
-    # Include wrong seating and long, partially engaged axles near tolerances.
-    pieces += [Piece.place(code, colour=4, position=Vector(*at), matrix=matrix) for code, at, matrix in [
-        ('32523.dat', (0, 0, 0), I), ('2780.dat', (0, 30.1, 0), PIN_Y),
-        ('3705.dat', (0, 0, 40), AXLE_Z), ('3713.dat', (0, 0, 75.19), I)]]
+    cases = [('32523.dat', (0, 0, 0), I), ('2780.dat', (0, 30.1, 0), PIN_Y),
+             ('3705.dat', (0, 0, 40), AXLE_Z), ('3713.dat', (0, 0, 75.19), I)]
+    pieces = [Piece.place(code, colour=4, position=r*Vector(*at)+Vector(-500, 60, -140), matrix=r*matrix)
+              for code, at, matrix in cases]
     inspection = inspect_connections(Model.from_pieces(pieces, name='all.ldr'), official)
     expected = []
     for i, first in enumerate(inspection.occurrences):

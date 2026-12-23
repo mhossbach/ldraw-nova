@@ -5,19 +5,14 @@ import pytest
 
 from ldraw_tools.builder import build_plan, load_plan
 from ldraw_tools.identity import BuildError
-from ldraw_tools.technic_recipes import structure_plan
+from conftest import pinned_beams
 from ldraw_tools.workflow import build_checked, review
 
 
 def named_frame():
-    plan, contract = structure_plan('box-chassis')
-    ids = [p['id'] for step in plan['sections'][0]['steps'] for p in step]
-    for joint in contract['required_joints']:
-        joint['between'] = [ids[i] for i in joint['between']]
-    for step in contract['assembly']:
-        step['connector'] = ids[step['connector']]
-        step['before'] = [ids[i] for i in step['before']]
-    plan['sections'][0]['structure'] = contract
+    plan = pinned_beams()
+    plan['sections'][0]['structure'] = dict(version=1, required_joints=[dict(between=['beam', 'pin'])],
+                                            assembly=[dict(connector='pin', before=['second'])])
     return plan
 
 
@@ -25,12 +20,12 @@ def test_named_contract_reordering_and_missing_joint(official):
     plan = named_frame()
     _, _, first = build_checked(plan, official)
     assert first['checks_passed']
-    for step in plan['sections'][0]['steps']:
-        step.reverse()
+    steps = plan['sections'][0]['steps']
+    steps[0], steps[1] = steps[1], steps[0]
     _, _, reordered = build_checked(plan, official)
     assert reordered['checks_passed']
     entries = [p for step in plan['sections'][0]['steps'] for p in step]
-    pin = next(p for p in entries if p['id'].startswith('pin-'))
+    pin = next(p for p in entries if p['id'] == 'pin')
     pin['at'][0] += 500
     _, _, broken = build_checked(plan, official)
     failure = next(d for d in broken['diagnostics'] if d['code'] == 'technic.missing_required_joint')
@@ -72,14 +67,14 @@ def test_bad_placement_preserves_source_identity(tmp_path, parts):
 def test_scoped_plan_omits_unrelated_errors_and_marks_coverage(tmp_path, official):
     plan = named_frame()
     plan['sections'].insert(0, dict(name='scene.ldr', description='Scene', steps=[[
-        dict(id='frame', ref='box-chassis.ldr', colour=4, at=[0, 0, 0]),
+        dict(id='frame', ref='main.ldr', colour=4, at=[0, 0, 0]),
         dict(id='bad', ref='missing.dat', colour=4, at=[0, 0, 0])]]))
     path = tmp_path / 'scene.json'
     path.write_text(json.dumps(plan))
-    result, status = review(path, official, official.path.parent, section='box-chassis.ldr', renders=False)
+    result, status = review(path, official, official.path.parent, section='main.ldr', renders=False)
     assert status == 0
-    assert result['coverage'] == dict(scope='section', section='box-chassis.ldr', final_model_review=False)
-    assert 'box-chassis.ldr' in json.loads((tmp_path / 'scene-box-chassis-review/validation.json').read_text())['structure']
+    assert result['coverage'] == dict(scope='section', section='main.ldr', final_model_review=False)
+    assert 'main.ldr' in json.loads((tmp_path / 'scene-main-review/validation.json').read_text())['structure']
     whole, status = review(path, official, official.path.parent, renders=False)
     assert status == 2 and not whole['checks_passed']
 
@@ -96,7 +91,7 @@ def test_joints_scope_does_not_claim_rigidity(official):
     contract = plan['sections'][0]['structure']
     contract.update(scope='joints', require_rigid=False)
     _, _, report = build_checked(plan, official)
-    result = report['structure']['box-chassis.ldr']
+    result = report['structure']['main.ldr']
     assert result['checks_passed'] and result['scope'] == 'technic-joints'
     assert result['restrained_groups'] == []
 
@@ -185,48 +180,6 @@ def test_changed_named_port_geometry_fails(official, monkeypatch):
         ports(official, '2797c01-f1.dat')
 
 
-def test_named_press_preserves_rigid_geometry_and_closes_mount_gaps(official):
-    from ldraw_tools.common import ROOT
-    original = load_plan(ROOT / 'examples/pneumatic-press/press.plan.json')
-    named = load_plan(ROOT / 'examples/pneumatic-press/named.plan.json')
-    _, _, before = build_checked(original, official)
-    _, _, after = build_checked(named, official)
-    assert before['checks_passed'] and after['checks_passed']
-    def rigid(report):
-        return [(r['part'], r['position'], r['matrix']) for r in report['source_map']
-                if not r.get('inline_route') and not r['part'].startswith('press-hoses-')]
-    assert rigid(before) == rigid(after)
-    assert len(after['source_map']) == len(before['source_map']) == 41
-    assert after['flex_interactions']['coverage']['measured_pairs'] == 3
-    # Displacing the real pump fails a declared mount; matching hose markers
-    # alone cannot make an unmounted pump pass.
-    pump = named['sections'][-1]['steps'][0][0]
-    assert pump['id'] == 'pump'
-    pump['at'][1] -= 8
-    named['sections'][0]['steps'] = named['sections'][0]['steps'][:4]
-    _, _, bad = build_checked(named, official)
-    assert any(d['code'] == 'technic.missing_required_joint' for d in bad['diagnostics'])
-
-
-def test_workshop_recipes_and_retention_failure(official):
-    from ldraw_tools.workshop import chain_drive, workshop_plan
-    for plan in [chain_drive(), workshop_plan()]:
-        _, _, report = build_checked(plan, official, contacts='all')
-        assert report['checks_passed'], [d for d in report['diagnostics'] if d['severity'] == 'error']
-    chain = chain_drive()
-    stop = next(p for step in chain['sections'][0]['steps'] for p in step if p['id'] == 'crank-stop')
-    stop['at'][2] += 40
-    _, _, report = build_checked(chain, official)
-    assert not report['checks_passed']
-    assert any(d['code'] == 'technic.missing_required_joint' for d in report['diagnostics'])
-    # This bush still engages the axle but no longer touches the bearing.
-    chain = chain_drive()
-    stop = next(p for step in chain['sections'][0]['steps'] for p in step if p['id'] == 'drive-stop--60')
-    stop['at'][2] -= 5
-    _, _, report = build_checked(chain, official)
-    assert any(d['code'] == 'technic.axial_retention' and d['severity'] == 'error' for d in report['diagnostics'])
-
-
 def test_inline_schema_rejects_mixed_position_and_endpoint_modes():
     from ldraw_tools.builder import check_schema
     import jsonschema
@@ -271,11 +224,11 @@ def test_scoped_plan_skips_unneeded_flex_dependency(tmp_path, official):
     plan = named_frame()
     plan['assets'] = [dict(source='missing.ldr', namespace='missing')]
     plan['sections'].insert(0, dict(name='scene.ldr', description='Scene', steps=[[
-        dict(id='frame', ref='box-chassis.ldr', colour=4, at=[0, 0, 0]),
+        dict(id='frame', ref='main.ldr', colour=4, at=[0, 0, 0]),
         dict(id='unavailable', ref='missing.ldr', colour=4, at=[0, 0, 0])]]))
     path = tmp_path / 'scene.json'
     path.write_text(json.dumps(plan))
-    result, status = review(path, official, official.path.parent, section='box-chassis.ldr', renders=False)
+    result, status = review(path, official, official.path.parent, section='main.ldr', renders=False)
     assert status == 0 and not result['coverage']['final_model_review']
 
 
@@ -301,21 +254,3 @@ def test_inline_synthesis_failure_has_named_unavailable_evidence(official, monke
     assert failed.value.stage == 'flex.synthesis'
     assert failed.value.diagnostics[0]['placement'] == 'hose'
     assert failed.value.diagnostics[0]['measurement'] == 'unavailable'
-
-
-def test_drive_foundation_and_workshop_attachment_cannot_float(official):
-    from ldraw_tools.workshop import chain_drive, workshop_plan
-    # Regression from the independent trial: the rails can sit between the
-    # plate's stud rows even though every shaft joint still seats correctly.
-    drive = chain_drive()
-    drive['sections'][0]['steps'][0][0]['at'][2] -= 10
-    _, _, bad = build_checked(drive, official, contacts='all')
-    failures = [d for d in bad['diagnostics'] if d['code'] == 'technic.missing_required_joint']
-    assert any({'base', 'rail--40--24'} <= {p['path'] for p in d['placements']} for d in failures)
-    # A correct internal drive still needs to engage the actual workbench.
-    machine = workshop_plan()
-    conveyor = next(p for step in machine['sections'][0]['steps'] for p in step if p['id'] == 'conveyor')
-    conveyor['at'][2] -= 10
-    _, _, bad = build_checked(machine, official, contacts='all')
-    assert any(d['code'] == 'technic.missing_required_joint'
-               and any(p['path'] == 'conveyor/base' for p in d['placements']) for d in bad['diagnostics'])

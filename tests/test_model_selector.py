@@ -23,6 +23,14 @@ def selector(tmp_path, monkeypatch):
     return module
 
 
+def test_missing_and_empty_input_directories_index_no_models(selector):
+    selector.MODELS.rmdir()
+    assert selector.build_index() == []
+    selector.MODELS.mkdir()
+    assert selector.build_index() == []
+    assert json.loads(selector.INDEX.read_text()) == []
+
+
 def test_index_counts_reused_modules_embedded_parts_and_encoded_names(selector):
     source = selector.MODELS / 'boat #1.mpd'
     source.write_text('''0 FILE root.ldr

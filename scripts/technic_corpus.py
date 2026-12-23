@@ -308,6 +308,8 @@ def main(argv=None):
     c.add_argument('--seconds', type=float, default=300)
     c.add_argument('--largest', type=int, default=900, help='Skip models with more placements than this')
     args = parser.parse_args(argv)
+    if not any(models_path().glob('*.mpd')):
+        parser.error(f'No source models in {models_path()}; no report or table was written')
     if args.command == 'checks':
         report = checks_report(args.seconds, args.largest)
         saved = json.loads(REPORT.read_text()) if REPORT.exists() else {}

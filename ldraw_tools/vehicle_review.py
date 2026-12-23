@@ -1,21 +1,56 @@
-"""Bounded, explicit review profiles for the taught System vehicle interfaces."""
+"""Bounded review profiles for measured System vehicle interfaces."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+import json
 import math
+from pathlib import Path
+
+import jsonschema
 import numpy as np
 from ldraw import inspect_model
 
-from .common import issue, jsonable
+from .common import DATA, issue, jsonable
 from .document import physical_context
 from .geometry import profiles, body_box
 from .vehicles import WHEEL_PACKS
 
 
 PROFILES = ('road', 'motorcycle', 'watercraft', 'aircraft')
-RECIPES = {'touring-motorcycle': 'motorcycle', 'harbour-launch': 'watercraft', 'courier-jet': 'aircraft'}
 
 
-def family_evidence(inspection, profile, diagnostics):
+@dataclass(frozen=True)
+class VehicleRecipe:
+    path: Path
+    rules: dict
+
+    @classmethod
+    def load(cls, path, profile):
+        path = Path(path)
+        try:
+            rules = json.loads(path.read_text(encoding='utf-8-sig'), parse_constant=_reject_nonfinite)
+        except (OSError, ValueError) as exc:
+            raise ValueError(f'Cannot read vehicle recipe {path}: {exc}') from exc
+        schema = json.loads((DATA / 'vehicle-recipe.schema.json').read_text(encoding='utf-8'))
+        try:
+            jsonschema.Draft202012Validator(schema).validate(rules)
+        except jsonschema.ValidationError as exc:
+            raise ValueError(f'Invalid vehicle recipe {path} at {exc.json_path}: {exc.message}') from exc
+        if rules['profile'] != profile:
+            raise ValueError(f'Vehicle recipe {path} profile {rules["profile"]!r} does not match {profile!r}')
+        for index, (_, rows) in enumerate(rules.get('orientations', [])):
+            matrix = np.asarray(rows, dtype=float)
+            if not (np.allclose(matrix.T @ matrix, np.eye(3), rtol=0, atol=1e-5)
+                    and np.isclose(np.linalg.det(matrix), 1, rtol=0, atol=1e-5)):
+                raise ValueError(f'Invalid vehicle recipe {path}: orientations[{index}] needs a proper rotation')
+        return cls(path, rules)
+
+
+def _reject_nonfinite(token):
+    raise ValueError(f'{token} is not a JSON number')
+
+
+def family_evidence(inspection, recipe, diagnostics):
     """Check known dedicated assemblies; do not infer physical capability."""
     items = inspection.occurrences
     def find(code):
@@ -44,31 +79,22 @@ def family_evidence(inspection, profile, diagnostics):
         a,b = [np.array(jsonable(i.occurrence.position)) for i in (left[0],right[0])]
         if a[0] >= 0 or b[0] <= 0 or not np.allclose(a*[-1,1,1], b, atol=.05, rtol=0):
             diagnostics.append(issue('vehicle.family_symmetry', 'Dedicated left/right parts must share height and longitudinal station about X=0.', refs=[first,second]))
-    if profile == 'motorcycle':
-        required = {'frame':'50859b', 'fairing':'85983'}
-        matched('85983','50859b',(0,41.5,-60))
-        for frame in find('50859b'):
+    required = recipe['required']
+    for source, target, offset in recipe.get('mates', []):
+        matched(source, target, offset)
+    for first, second in recipe.get('symmetric_pairs', []):
+        symmetric_pair(first, second)
+    for frame_code, wheel_code, offset in recipe.get('axles', []):
+        for frame in find(frame_code):
             o = frame.occurrence
-            for z in [-43.5,63.5]:
-                at = np.array(jsonable(o.position)) + np.array(o.matrix.rows) @ [0,-3.7,z]
-                if not any(np.allclose(jsonable(w.occurrence.position),at,atol=.05,rtol=0) for w in find('50862')):
-                    diagnostics.append(issue('vehicle.motorcycle_axle', 'Wheel is missing from a measured frame axle.', instance=frame.index, expected_position=at.tolist()))
-    elif profile == 'watercraft':
-        required = {'hull':'2551', 'seat':'4079', 'helm':'3829c01'}
-    else:
-        required = {'nose':'87613', 'glazing':'87612', 'nose_floor':'87611',
-                    'rear':'87616', 'port_wing':'30355', 'starboard_wing':'30356',
-                    'engine_shell':'4868b', 'engine_core':'4869', 'pilot_seat':'4079'}
-        matched('87613','87612')
-        matched('87613','87611',(0,96,-20))
-        matched('4868b','4869')
-        symmetric_pair('30355','30356')
-        symmetric_pair('4868b','4868b')
-        for code, expected in [('30355',90),('30356',-90)]:
-            from .builder import rotation
-            for item in find(code):
-                if not np.allclose(item.occurrence.matrix.rows, rotation('y',expected).rows, atol=1e-5):
-                    diagnostics.append(issue('vehicle.wing_orientation', 'Supported swept wing must face across X with its broad root at the fuselage.', instance=item.index))
+            at = np.array(jsonable(o.position)) + np.array(o.matrix.rows) @ offset
+            if not any(np.allclose(jsonable(w.occurrence.position), at, atol=.05, rtol=0) for w in find(wheel_code)):
+                diagnostics.append(issue('vehicle.motorcycle_axle', 'Wheel is missing from a measured frame axle.',
+                                         instance=frame.index, expected_position=at.tolist()))
+    for code, expected in recipe.get('orientations', []):
+        for item in find(code):
+            if not np.allclose(item.occurrence.matrix.rows, expected, atol=1e-5):
+                diagnostics.append(issue('vehicle.wing_orientation', 'Placement differs from the required orientation.', instance=item.index))
     evidence = {role: [i.index for i in find(code)] for role,code in required.items()}
     for role, indices in evidence.items():
         if not indices:
@@ -79,8 +105,11 @@ def family_evidence(inspection, profile, diagnostics):
 def review_vehicle(model, parts, *, profile='road', recipe=None, ground_y=0.0, limit=100, instance_limit=100000):
     if profile not in PROFILES:
         raise ValueError('Unknown vehicle review profile: '+str(profile))
-    if recipe is not None and (recipe not in RECIPES or RECIPES[recipe] != profile):
+    if recipe is not None and not isinstance(recipe, VehicleRecipe):
+        recipe = VehicleRecipe.load(recipe, profile)
+    if recipe is not None and recipe.rules['profile'] != profile:
         raise ValueError('Vehicle recipe must match its review profile')
+    recipe_path = str(recipe.path) if recipe else None
     if not math.isfinite(ground_y):
         raise ValueError('Ground Y must be finite')
     if limit < 1 or instance_limit < 1:
@@ -158,18 +187,18 @@ def review_vehicle(model, parts, *, profile='road', recipe=None, ground_y=0.0, l
             if distance < radius-tolerance:
                 intrusions.append(dict(wheel=item.index, body=other.index, ref=co.reference,
                                        radial_intrusion_ldu=radius-distance))
-    evidence = family_evidence(inspection, profile, diagnostics) if recipe else {}
+    evidence = family_evidence(inspection, recipe.rules, diagnostics) if recipe else {}
     if profile in {'watercraft','aircraft'}:
         if not recipe:
             diagnostics.append(issue('vehicle.interfaces_unreviewed',
                 'No recipe-specific interface checks requested; inspect the actual hull or airframe interfaces.', severity='warning'))
-        return dict(profile=profile, recipe=recipe, checks_passed=not any(d['severity']=='error' for d in diagnostics),
+        return dict(profile=profile, recipe=recipe_path, checks_passed=not any(d['severity']=='error' for d in diagnostics),
                     physical_validity='not_proven', diagnostics=diagnostics,
                     family_parts={k:v[:limit] for k,v in evidence.items()},
                     truncated=any(len(v)>limit for v in evidence.values()),
                     coverage=dict(geometry_complete=inspection.complete, occurrences=len(occurrences),
                                   wheel_review='not_applicable',
-                                  interfaces=('Known recipe hull/cockpit inventory' if profile=='watercraft' else 'Known recipe nose/glazing/core transforms and symmetric wing/engine positions') if recipe else 'not_checked'),
+                                  interfaces='recipe requirements' if recipe else 'not_checked'),
                     limitations=['Dedicated-part requirements apply only to an explicitly selected recipe.',
                                  'Run assembly geometry/contact checks and open renders; part presence and alignment alone do not prove attachment or clearance.',
                                  'No buoyancy, seaworthiness, flight, balance, landing-gear, strength, minifigure fit or retail colour-availability claim.'])
@@ -216,7 +245,7 @@ def review_vehicle(model, parts, *, profile='road', recipe=None, ground_y=0.0, l
         if item.index not in wheel_indices and item.bounds and item.bounds.max.y > ground_y+tolerance:
             diagnostics.append(issue('vehicle.below_road', 'Non-tyre geometry extends below the road plane.',
                                      instance=item.index, ref=item.occurrence.reference))
-    return dict(profile=profile, recipe=recipe, checks_passed=not any(d['severity']=='error' for d in diagnostics),
+    return dict(profile=profile, recipe=recipe_path, checks_passed=not any(d['severity']=='error' for d in diagnostics),
                 family_parts={k:v[:limit] for k,v in evidence.items()},
                 physical_validity='not_proven', ground_y=ground_y, diagnostics=diagnostics,
                 wheel_count=len(wheels), axle_count=len(axles),

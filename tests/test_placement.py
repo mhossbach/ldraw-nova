@@ -1,27 +1,14 @@
-"""Connector placement: orient, on {to, face, stud, socket, roll}, grids and facts.
-
-The parrot head regression replaces two hand-derived SNOT placements (their
-matrices and stud - R * socket origins) with connector seats and requires the
-same MPD bytes.
-"""
+"""Connector placement: orientation, seats, grids and part facts."""
 import copy
 import json
-from pathlib import Path
 
 import jsonschema
 import numpy as np
 import pytest
 
-from ldraw_tools.builder import build_plan, check_schema, load_plan
+from ldraw_tools.builder import build_plan, check_schema
 from ldraw_tools.placement import facts, orient
 from ldraw_tools.report import schema_diagnostic
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def placement(plan, identity):
-    return next(e for s in plan['sections'] for step in s['steps'] for e in step if e['id'] == identity)
-
 
 def test_orient_points_studs_and_keeps_x_when_possible():
     forward = orient('-Z')
@@ -38,22 +25,6 @@ def test_part_facts_group_studs_and_sockets_by_face(official):
     assert side['studs'] == {'-Y': [[0.0, 0.0, 0.0]], '-Z': [[0.0, 10.0, -10.0]]}
     assert side['sockets'] == {'+Y': [[0.0, 24.0, 0.0]]}
     assert side['origin'] == 'at the body top, centred' and side['body']['size'] == [20.0, 24.0, 20.0]
-
-
-def test_connector_seats_reproduce_hand_derived_parrot_snot(official):
-    source = load_plan(ROOT / 'examples/parrot/head.plan.json')
-    expected, _, _ = build_plan(source, official)
-    seated = copy.deepcopy(source)
-    for identity, face in (('beak-lower-jumper', '+X'), ('rear-plate', '-X')):
-        entry = placement(seated, identity)
-        entry.pop('at'), entry.pop('matrix')
-        entry['on'] = {'to': 'core-left', 'face': face, 'stud': 1, 'socket': 0, 'roll': -90}
-    context = {}
-    text, _, diagnostics = build_plan(seated, official, context=context)
-    assert text == expected
-    assert not [d for d in diagnostics if d['severity'] == 'error']
-    seats = {s['placement']: s for s in context['seats']}
-    assert seats['beak-lower-jumper']['mated'] == 1 and seats['beak-lower-jumper']['stud'] == [20.0, -10.0, -10.0]
 
 
 def test_seat_on_a_part_inside_a_module_and_explicit_orient(official):
@@ -118,19 +89,6 @@ def test_default_roll_covers_the_most_studs_and_face_defaults_to_top(official):
     assert seats['cap']['mated'] == 4 and seats['cap']['stud_face'] == '-Y'
 
 
-def test_roll_on_a_top_stud_matches_yaw_for_the_cat_ear(official):
-    source = load_plan(ROOT / 'examples/cat/head.plan.json')
-    ear = placement(source, 'left-ear')
-    seated = copy.deepcopy(source)
-    entry = placement(seated, 'left-ear')
-    entry.pop('at'), entry.pop('matrix')
-    entry['on'] = {'to': 'face-base', 'stud': 1, 'socket': 1, 'roll': 45}
-    _, model, _ = build_plan(seated, official)
-    piece = next(p for p in model.pieces if p.reference.casefold() == '35480.dat' and p.position.x < 0)
-    assert np.allclose([piece.position.x, piece.position.y, piece.position.z], ear['at'], atol=1e-8)
-    assert np.allclose(piece.matrix.rows, ear['matrix'], atol=1e-8)
-
-
 def test_technic_seats_pin_a_beam_and_hang_a_second_beam_on_the_pin(official):
     from ldraw_tools.technic_review import review_structure
     plan = dict(version=1, author='Test', sections=[dict(name='frame.ldr', description='Pinned beams', steps=[
@@ -187,17 +145,3 @@ def test_part_facts_list_reviewed_technic_ports(official):
     pin = facts(official, '2780')['technic_ports']
     assert pin == {'grip-0': 'pin axis +X length 20.0, at [-10.0, 0.0, 0.0], friction',
                    'grip-1': 'pin axis +X length 20.0, at [10.0, 0.0, 0.0], friction'}
-
-
-def test_connector_seats_reproduce_halcyon_flank_modules(official):
-    """Modules built flat, seated by socket_at on side studs of bricks inside another module."""
-    source = load_plan(ROOT / 'examples/halcyon/halcyon.plan.json')
-    expected, _, _ = build_plan(source, official)
-    seated = copy.deepcopy(source)
-    for identity, mount, stud, side in (('flank-s', 'hull/flank-mount-0-s', 0, 10), ('flank-p', 'hull/flank-mount-0-p', 3, -10)):
-        entry = placement(seated, identity)
-        entry.pop('at'), entry.pop('matrix')
-        entry['on'] = {'to': mount, 'face': '-Z', 'stud': stud, 'socket_at': [-110, 0, side], 'roll': -90}
-    text, _, diagnostics = build_plan(seated, official)
-    assert not [d for d in diagnostics if d['severity'] == 'error']
-    assert text == expected

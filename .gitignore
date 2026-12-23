@@ -24,6 +24,8 @@ prompts-local/
 .env
 .envrc
 /work/
+/models/
+/data/models-annotated/*.mpd
 .qwen/
 
 # Reproducible description-table snapshot for regex searches.

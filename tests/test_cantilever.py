@@ -1,5 +1,4 @@
 """Real connector and build-step fixtures for design.cantilever."""
-import gzip
 import json
 import subprocess
 
@@ -9,7 +8,7 @@ from ldraw import Parts
 
 from ldraw_tools.common import ROOT, dumps
 from ldraw_tools.design_lint import lint
-from ldraw_tools.cantilever_fixture import fixture_stages, observation
+from ldraw_tools.cantilever_fixture import fixture_stages
 from ldraw_tools.cantilever_review import apply_review
 
 
@@ -138,31 +137,6 @@ def test_original_pair_is_only_geometry(tmp_path, official, monkeypatch):
     assert not {'score', 'review_score', 'dependent_branch'} & f['completed'].keys()
     assert f['section_stages'][0]['max_overhang_ldu'] == 60
     assert r == lint(path, official, reference=True) and path.read_bytes() == before
-
-
-def test_legacy_records_bind_to_fresh_geometry(tmp_path, official):
-    with gzip.open(ROOT/'bench/design-lint/cantilever-evidence.json.gz') as source:
-        archive = json.load(source)
-    paths = dict(pickup='archive/vehicle-atlas/pickup', porch='building-fittings/porch')
-    for name, entry in archive.items():
-        if 'fixture' in entry:
-            path = tmp_path/'fixture.json'
-            path.write_text(json.dumps(entry['fixture']))
-        else:
-            path = ROOT/'examples'/paths.get(name, name)/'scene.plan.json'
-        index = entry['records'][0]['index']
-        screen = lint(path, official, cantilever_index=index)['cantilever']
-        before = dumps(observation(screen, index))
-        for record in entry['records']:
-            file = tmp_path/'record.json'
-            file.write_text(json.dumps(record))
-            apply_review(screen, file)
-            assert screen['review_match'] == 'current', name
-            assert screen['review']['status'] == record['status']
-            assert dumps(observation(screen, index)) == before
-        screen['probe_scene']['bodies'][index]['step'] += 1
-        apply_review(screen, file)
-        assert screen['review_match'] == 'stale' and 'review' not in screen
 
 
 def test_same_step_has_no_invented_root(tmp_path, official):

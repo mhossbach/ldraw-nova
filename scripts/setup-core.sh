@@ -22,11 +22,10 @@ export LDRAW_DIR="$task_dir/data/ldraw"
 export LDRAWDIR="\$LDRAW_DIR"
 export LDRAW_XRAY_CACHE="$task_dir/.cache/ldraw-xray"
 export LDRAW_ANNOTATOR_DB="$task_dir/data/ldraw-info.db"
-# LeoCAD: your system install is used (/Applications/LeoCAD.app or `leocad` on PATH); set LEOCAD only if it lives elsewhere:
+# LeoCAD: your system install is used (/Applications/LeoCAD.app or leocad on PATH); set LEOCAD only if it lives elsewhere:
 # export LEOCAD=/absolute/path/to/leocad
 # export TYPESAFE_API_KEY=...   # optional: set your own key for semantic search
 Use bin/ldraw-mujoco, bin/ldraw-xray, bin/ldraw-annotator and bin/lsynth directly; bin/ need not be on PATH.
-Launch the model selector with ./model-selector.sh (http://127.0.0.1:8770/).
 See docs/setup.md for renderer prerequisites and annotator credentials.
 EOF_ENV
 export LDRAW_DIR="$task_dir/data/ldraw"
@@ -37,4 +36,3 @@ export LDRAW_ANNOTATOR_DB="$task_dir/data/ldraw-info.db"
 ./ldraw-agent index
 ./ldraw-agent spec --page 63 > /dev/null
 bin/ldraw-xray doctor
-./model-selector.sh --index-only

@@ -8,8 +8,9 @@ def families():
 
 
 def search_examples(query='', *, limit=5, scale=None, details=False, family=None, scope='default', diversify=None):
-    if family is not None and family not in families():
-        raise ValueError('Unknown example family; choose ' + ', '.join(families()))
+    # These two specialist list commands remain valid when they have no records.
+    if family is not None and family not in {'spaceship', 'mechanism'} and family not in families():
+        raise ValueError(f'Unknown example family: {family}')
     result = search(query, limit=limit, scope=scope, family=family, scale=scale,
                     only_examples=True, details=True if details else (False if family and family != 'spaceship' else None),
                     root=ROOT, diversify=diversify)

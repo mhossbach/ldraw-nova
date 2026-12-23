@@ -1,14 +1,12 @@
 """Score benchmark runs: the delivered model, the brief's checks and the run's cost.
 
-    .venv/bin/python bench/score.py run output/bench/SUITE/RUN --brief radio
+    .venv/bin/python bench/score.py run output/bench/SUITE/RUN --brief BRIEF_ID
     .venv/bin/python bench/score.py table output/bench/baseline output/bench/candidate
     .venv/bin/python bench/score.py sheets output/bench/baseline output/bench/candidate --out output/bench/blind
     .venv/bin/python bench/score.py unblind output/bench/blind
 
 Every number comes from files: the delivered MPD and plan, the agent's
-stream-json transcript and the toolkit's own trace (LDRAW_AGENT_TRACE). The
-same scorer must score every arm of a comparison. Visual quality needs the
-human rubric in bench/RUBRIC.md; scores are recorded in RUN/rubric.json.
+stream-json transcript and the toolkit's own trace (LDRAW_AGENT_TRACE). Optional human scores are read from RUN/rubric.json.
 """
 from __future__ import annotations
 

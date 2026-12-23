@@ -1,8 +1,7 @@
-"""Small structural recipes with declared mounting pairs and real part lengths."""
+"""Author structural plans with declared mounting pairs."""
 from __future__ import annotations
 
 from collections import defaultdict
-import math
 
 import numpy as np
 
@@ -10,16 +9,7 @@ from .builder import rotation
 from .common import jsonable
 from .technic import canonical, registry
 
-RECIPES = {
-    'reinforced-frame': dict(title='Reinforced mounting frame',
-        lesson='Four crossmembers, each attached at two separated points, reinforce a moulded frame.'),
-    'box-chassis': dict(title='Box chassis',
-        lesson='Perpendicular frames and two long rails establish structure in three dimensions.'),
-    'frame-tower': dict(title='Frame tower',
-        lesson='Repeated box cells joined with overlapping beams and shared three-layer pins.'),
-    'service-platform': dict(title='Service platform',
-        lesson='A System equipment body and tiled deck mount on a Technic skeleton through eight stud-ended pins.'),
-}
+RECIPES = {}
 
 
 class Structure:
@@ -92,8 +82,8 @@ class Structure:
         for i, entry in enumerate(ordered):
             indices[entry['id']] = i
             phases[entry['phase']].append({k: v for k, v in entry.items() if k != 'phase'})
-        plan = dict(version=1, author='ldraw-nova structural examples', sections=[dict(
-            name=self.name+'.ldr', description=RECIPES[self.name]['title']+'; static structure, stage 1',
+        plan = dict(version=1, author='ldraw-nova', sections=[dict(
+            name=self.name+'.ldr', description=self.name,
             steps=list(phases.values()), anchors={'origin': {'at': [0, 0, 0]}})])
         contract = dict(version=1, require_rigid=True,
             required_joints=[dict(between=[indices[a], indices[b]]) for a, b in self.required],
@@ -102,91 +92,5 @@ class Structure:
         return plan, contract
 
 
-# Native frame X -> world Z, native Y -> world X, native Z -> world Y.
-VERTICAL = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]
-
-
-def box(s, prefix, y, colour, accent):
-    for side in [-1, 1]:
-        s.add(f'{prefix}-side-{side}', '64179', (60*side, y, 0), colour,
-              matrix=_matrix(VERTICAL), phase=10 if side == -1 else 30)
-    for level in [-1, 1]:
-        h = s.add(f'{prefix}-level-{level}', '64179', (0, y+60*level, 0), accent, phase=20)
-        for side in [-1, 1]:
-            for z in [-40, 40]:
-                s.wire(h, (40*side, y+60*level, z), f'{prefix}-side-{side}',
-                       (60*side, y+60*level, z), (1, 0, 0))
-
-
-def _matrix(rows):
-    from ldraw import Matrix
-    return Matrix(rows)
-
-
-def rails(s, prefix, y, colour):
-    for side in [-1, 1]:
-        rail = s.add(f'rail-{side}', '32278', (40*side, y-80, 0), colour, phase=40)
-        for z in [-60, 60]:
-            s.wire(rail, (40*side, y-80, z), f'{prefix}-level--1',
-                   (40*side, y-60, z), (0, 1, 0))
-
-
-def body(s, colour, accent):
-    for side in [-1, 1]:
-        for z in [-100, -40, 40, 100]:
-            name = s.add(f'mount-{side}-{z}', '4274', (40*side, -90, z), 7,
-                         rotation('z', -90), phase=45)
-            rail = f'rail-{side}'
-            s.hole(rail, (40*side, -80, z), (0, 1, 0))
-            deck = 'deck-front' if z < 0 else 'deck-rear'
-            s.required.extend([(name, rail), (name, deck)])
-            s.assembly.append((name, [deck]))
-    for label, z in [('front', -70), ('rear', 90)]:
-        s.add('deck-'+label, '3036', (10, -98, z), 72, rotation('y', 90), phase=50)
-    for x in [-30, 10, 50]:
-        for z in [-130, -90, -50, -10]:
-            s.add(f'deck-tile-{x}-{z}', '3068b', (x, -106, z), 71, phase=60)
-    for x in [-40, 60]:
-        s.add(f'housing-side-{x}', '3008', (x, -122, 90), 15, rotation('y', 90), phase=60)
-    for z in [20, 160]:
-        s.add(f'housing-end-{z}', '3010', (10, -122, z), 15, phase=60)
-    s.add('housing-roof', '3036', (10, -130, 90), accent, rotation('y', 90), phase=70)
-    for z in [40, 60, 80, 100, 120, 140]:
-        s.add(f'roof-vent-{z}', '2412b', (10, -138, z), 0, phase=80)
-    for x in [-40, 60]:
-        for z in [20, 160]:
-            s.add(f'beacon-{x}-{z}', '6141', (x, -138, z), 47, phase=80)
-
-
 def structure_plan(name, *, levels=2, colour=71, accent=14):
-    if name not in RECIPES:
-        raise ValueError('Unknown structural recipe; use technic list')
-    if isinstance(levels, bool) or not isinstance(levels, int) or not 1 <= levels <= 3:
-        raise ValueError('Tower levels must be an integer from 1 to 3')
-    if any(isinstance(c, bool) or not isinstance(c, int) for c in (colour, accent)):
-        raise ValueError('Colours must be integer LDraw colour codes')
-    s = Structure(name)
-    if name == 'reinforced-frame':
-        s.add('frame', '64179', (0, 0, 0), colour, phase=10)
-        for z in [-60, -20, 20, 60]:
-            beam = s.add(f'crossmember-{z}', '32316', (0, -20, z), accent, rotation('y', 90), phase=20)
-            for x in [-40, 40]:
-                s.wire('frame', (x, 0, z), beam, (x, -20, z), (0, 1, 0))
-    elif name == 'frame-tower':
-        for level in range(levels):
-            box(s, f'cell-{level}', -160*level, colour, accent)
-        for level in range(levels-1):
-            y = -160*level
-            for side in [-1, 1]:
-                for z in [-40, 40]:
-                    beam = s.add(f'bridge-{level}-{side}-{z}', '32524', (80*side, y-80, z), accent,
-                                 _matrix(VERTICAL), phase=40)
-                    for offset, cell in [(-20, level), (-60, level), (-100, level+1), (-140, level+1)]:
-                        s.wire(f'cell-{cell}-side-{side}', (60*side, y+offset, z),
-                               beam, (80*side, y+offset, z), (1, 0, 0))
-    else:
-        box(s, 'core', 0, colour, accent)
-        rails(s, 'core', 0, 15)
-        if name == 'service-platform':
-            body(s, colour, accent)
-    return s.finish()
+    raise ValueError(f'No bundled structural recipe: {name}')

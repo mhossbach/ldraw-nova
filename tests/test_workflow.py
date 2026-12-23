@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from ldraw_tools.builder import build_plan
-from ldraw_tools.common import ROOT
 from ldraw_tools.geometry import analyze_geometry
 from ldraw_tools.validation import validate_text
 from conftest import mpd, ref
@@ -72,17 +71,6 @@ def test_real_stud_connection_not_body_collision(official):
     assert report["overlap_candidate_count"]==1
     assert len(report["contacts"])>=8
     assert len(report["optimistic_components"])==1
-
-
-def test_real_bridge_example(official):
-    plan=json.loads((ROOT/"examples/plan-basics/bridge.plan.json").read_text())
-    _,model,issues=build_plan(plan,official)
-    assert not issues
-    report=analyze_geometry(model,official)
-    assert report["occurrence_count"]==5
-    assert report["complete"] and not report["diagnostics"]
-    assert len(report["optimistic_components"])==1
-    assert sum(row.quantity for row in model.bill_of_materials(parts=official))==5
 
 
 def test_cli_failure_does_not_write(tmp_path,official):

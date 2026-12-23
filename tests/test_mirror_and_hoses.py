@@ -8,13 +8,11 @@ from ldraw_tools.flex_plan import default_lead, endpoint, feasibility, ports, ro
 from ldraw_tools.identity import BuildError, Plan
 from ldraw_tools.workflow import build_checked
 
-ARM = dict(name='arm.ldr', description='Steering arm module', steps=[
-    [dict(id='kingpin', ref='3705.dat', colour=0, at=[0, 0, 0], orient=dict(up='+X', x='+Y'))],
-    [dict(id='arm', ref='32140.dat', colour=72, on=dict(to='kingpin', hole='hole-0', pin='shaft'))],
-    [dict(id='pin', ref='2780.dat', colour=0, on=dict(to='arm', hole='hole-4', pin='grip-0', side='+Y'))]])
+MODULE = dict(name='unit.ldr', description='Offset part', steps=[[
+    dict(id='shaft', ref='3705.dat', colour=0, at=[10, 0, 0], orient=dict(up='+X', x='+Y'))]])
 
 
-def plan(*placements, module=ARM):
+def plan(*placements, module=MODULE):
     result = Plan(dict(version=1, author='tests', sections=[
         dict(name='m.ldr', description='mirror test', steps=[list(placements)]), module]))
     check_schema(result)
@@ -22,17 +20,16 @@ def plan(*placements, module=ARM):
 
 
 def test_mirrored_module_is_the_mirror_image_with_proper_rotations(official):
-    text, _, report = build_checked(plan(dict(id='left', ref='arm.ldr', colour=16, at=[-60, 0, 0]),
-                                         dict(id='right', ref='arm.ldr', colour=16, at=[60, 0, 0], mirror='x'),
-                                         dict(id='spare', ref='arm.ldr', colour=16, at=[60, 0, 100], mirror='x')),
+    text, _, report = build_checked(plan(dict(id='left', ref='unit.ldr', colour=16, at=[-60, 0, 0]),
+                                         dict(id='right', ref='unit.ldr', colour=16, at=[60, 0, 0], mirror='x'),
+                                         dict(id='spare', ref='unit.ldr', colour=16, at=[60, 0, 100], mirror='x')),
                                     official, detail='summary', contacts='auto')
     assert report['checks_passed']
     rows = {r['path']: r for r in report['source_map']}
-    for name in ('arm', 'kingpin', 'pin'):
-        left, right = np.array(rows[f'left/{name}']['position']), np.array(rows[f'right/{name}']['position'])
-        assert np.allclose(right, left * [-1, 1, 1])
-        assert np.isclose(np.linalg.det(rows[f'right/{name}']['matrix']), 1)
-    assert text.count('0 FILE arm-mirror-x.ldr') == 1
+    left, right = np.array(rows['left/shaft']['position']), np.array(rows['right/shaft']['position'])
+    assert np.allclose(right, left * [-1, 1, 1])
+    assert np.isclose(np.linalg.det(rows['right/shaft']['matrix']), 1)
+    assert text.count('0 FILE unit-mirror-x.ldr') == 1
 
 
 def test_a_worm_has_a_handedness_and_is_not_mirrored(official):

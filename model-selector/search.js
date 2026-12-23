@@ -1,13 +1,13 @@
 // Fuzzy search for the model selector: no DOM, no dependencies.
 //
 //   const index = prepare(models);           // once, models = [{name, description, ...}]
-//   const hits = search(index, 'defnder');   // [{model, name: [[s, e]...], description: [[s, e]...]}]
+//   const hits = search(index, query);   // [{model, name: [[s, e]...], description: [[s, e]...]}]
 //
 // Every query word must match the name or the description (any order). Per word, the best of:
-//   4  the name contains it, 5 if it starts with it ("42110", "defender")
-//   3  a description word starts with it ("loco" -> "locomotive")
+//   4  the name contains it, 5 if it starts with it
+//   3  a description word starts with it
 //   2  the description contains it
-//   1  one typo (two for 8+ letters), words of 4+ letters without digits ("defnder"); 1.5 in the name,
+//   1  one typo (two for 8+ letters), words of 4+ letters without digits; 1.5 in the name,
 //      only when the word matches no model exactly, so typos never add noise to exact results
 // Results are ranked by total score; ties keep the index order (by name).
 // Case and accents are ignored. The [start, end) ranges are for highlighting.

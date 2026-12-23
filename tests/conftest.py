@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 from ldraw import Parts
 
@@ -42,3 +40,24 @@ IDENTITY = "1 0 0 0 1 0 0 0 1"
 
 def ref(part="3001.dat", colour=4, position="0 0 0", matrix=IDENTITY):
     return f"1 {colour} {position} {matrix} {part}"
+
+
+def pinned_beams():
+    from ldraw_tools.builder import rotation
+    return dict(version=1, author='Tests', sections=[dict(name='main.ldr', description='Pin insertion order', steps=[
+        [dict(id='beam', ref='32523.dat', colour=4, at=[0, 0, 0])],
+        [dict(id='pin', ref='2780.dat', colour=0, at=[0, 10, 0], matrix=rotation('z', 90).rows)],
+        [dict(id='second', ref='32523.dat', colour=4, at=[0, 20, 0])],
+    ])])
+
+
+def straight_hose(y=0, name='line'):
+    from ldraw_tools.flex_authoring import Endpoint, hose
+    return hose(Endpoint((0,y,0),(1,0,0),22), Endpoint((120,y,0),(-1,0,0),22), name=name)
+
+
+@pytest.fixture
+def hose_constraints():
+    pytest.importorskip('lsynth_nova')
+    from ldraw_tools.flex_authoring import document
+    return document(straight_hose(), name='hose.ldr', author='Tests')

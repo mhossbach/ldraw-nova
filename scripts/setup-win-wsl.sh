@@ -18,7 +18,7 @@ terminal, clone the project into your Linux home and re-run."
 case "$root" in
   /mnt/*) die "this clone is on a Windows drive ($root).
 Clone it into your Linux home instead, e.g.
-    git clone https://github.com/anteloc/ldraw-nova.git ~/ldraw-nova
+    git clone --branch experiment/play-with-bricks --single-branch --depth 1 https://github.com/mhossbach/ldraw-nova.git ~/ldraw-nova
 then run ~/ldraw-nova/setup.sh." ;;
 esac
 

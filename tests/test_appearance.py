@@ -1,13 +1,9 @@
-"""Appearance warnings: visible defects that structural checks pass.
+"""Visible geometry warnings and mesh completeness."""
+from types import SimpleNamespace
 
-Cases come from measured models: a 1 x 2 plate inside a 1 x 8 plate at the same
-height (found in the airliner, missed because 3023 has no body profile), bare
-sideways studs, a wall directly behind a pane, and the legitimate shapes that
-must stay quiet (stacked bricks, a brick under an arch).
-"""
 from ldraw import Model, Piece, Vector, Matrix
 
-from ldraw_tools.geometry import analyze_geometry
+from ldraw_tools.geometry import analyze_geometry, geometry_complete
 
 X90 = Matrix([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
 
@@ -58,3 +54,15 @@ def test_floating_group_names_nearest_support_and_gap(official):
     assert len(floating) == 1
     assert floating[0]['instances'] == [1] and floating[0]['nearest_instance'] == 0
     assert floating[0]['gap'] == [0.0, 0.0, -60.0]  # the 2 x 2 brick's box starts 60 LDU behind
+
+
+def test_mesh_completeness_does_not_confuse_connector_warnings_with_missing_solids():
+    def diagnostic(code,severity='warning'):
+        return SimpleNamespace(to_dict=lambda:dict(code=code,severity=severity))
+    def inspection(*diagnostics,skipped=()):
+        return SimpleNamespace(skipped_geometry=skipped,diagnostics=diagnostics)
+    assert geometry_complete(inspection())
+    assert geometry_complete(inspection(diagnostic('connection.invalid_transform')))
+    assert not geometry_complete(inspection(diagnostic('geometry.incomplete')))
+    assert not geometry_complete(inspection(diagnostic('connection.invalid_transform','error')))
+    assert not geometry_complete(inspection(skipped=['unresolved part']))
