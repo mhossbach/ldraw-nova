@@ -375,7 +375,8 @@ def validate_ldraw(path, parts):
     return model, diagnostics
 
 
-def lint(path, parts, *, max_candidates=None, reference=False, catalogue=False, stacks=False):
+def lint(path, parts, *, max_candidates=None, reference=False, catalogue=False, stacks=False,
+         cantilever=False, cantilever_index=None):
     path = Path(path)
     plan = None
     snapshots = []
@@ -390,11 +391,12 @@ def lint(path, parts, *, max_candidates=None, reference=False, catalogue=False, 
     else:
         raise ValueError('lint expects a Nova JSON plan, MPD or LDR')
     return lint_checked(path, model, parts, plan, checked, snapshots[0] if snapshots else None,
-                        max_candidates=max_candidates, reference=reference, catalogue=catalogue, stacks=stacks)
+                        max_candidates=max_candidates, reference=reference, catalogue=catalogue, stacks=stacks,
+                        cantilever=cantilever, cantilever_index=cantilever_index)
 
 
 def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=None,
-                 match_contacts=True, reference=False, catalogue=False, stacks=False):
+                 match_contacts=True, reference=False, catalogue=False, stacks=False, cantilever=False, cantilever_index=None):
     """Assess the already validated model. Build validation owns its verdict and diagnostics."""
     report = dict(rule=RECTANGLE, physical_validity='not_proven', part_colour_availability='unknown',
                   caveat_descriptions=CAVEATS.copy(), validation={k: checked[k] for k in ('checks_passed', 'diagnostics')}, candidates=[],
@@ -415,7 +417,8 @@ def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=
     if baseline is None and not reference:
         raise ValueError('Validated geometry snapshot unavailable')
     result = evaluate_runs(path, model, parts, plan, checked.get('source_map'), max_candidates, report,
-                           baseline, match_contacts=match_contacts, catalogue=catalogue, stacks=stacks)
+                           baseline, match_contacts=match_contacts, catalogue=catalogue, stacks=stacks,
+                           screen=cantilever or cantilever_index is not None, selected_plate=cantilever_index)
     geometry = checked['geometry']
     missing = geometry['occurrence_count'] - geometry['connection_coverage']['complete']
     incomplete = missing or result['counts']['unassessed'] or not match_contacts
@@ -440,7 +443,7 @@ def matched_index(baseline):
 
 
 def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, baseline=None, *,
-                  match_contacts=True, catalogue=False, stacks=False):
+                  match_contacts=True, catalogue=False, stacks=False, screen=False, selected_plate=None):
     """Enumerate proposals per definition and assess each against the original whole assembly."""
     regular = profiles()
     reference = baseline is None
@@ -565,6 +568,19 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
                 choices.append(Choice(run, candidate, trials, copies))
             report['candidates'].append(candidate)
             report['counts'][status] += 1
+    if screen:
+        from .cantilever import analyse
+        plates = [item for item in scene.occurrences if FAMILY.get(item.occurrence.part_code.casefold()) == 'plate'
+                  and normalized(item.occurrence.reference) not in definitions]
+        # index.contacts belongs to the validated scene, never to a replacement trial.
+        observed = None
+        if match_contacts and plates:
+            if index is None and baseline.contacts is None:
+                index = matched_index(baseline)
+                report['coverage']['contacts'] = 'lint'
+            observed = index.contacts if index is not None else by_owner(baseline.contacts)
+        report['cantilever'] = analyse(plates, scene, observed, paths, steps, regular, complete_ports, selected_plate)
+
     rules = [RECTANGLE, SLOPE]
     if catalogue:
         rules.append(CATALOGUE)
