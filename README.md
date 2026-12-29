@@ -28,6 +28,16 @@ Take a look at [the video](https://youtu.be/YDjjxGqWpgU) for [ldraw-nova **v0.6.
 
 [<img src="img/ldraw-nova-yt-thumb.jpg">](https://youtu.be/YDjjxGqWpgU)
 
+## Optional design lint on `integration/current`
+
+In a source checkout, use the usual `./setup.sh --yes`, then try:
+
+```sh
+./ldraw-agent lint examples/recipes/roof-slope-row.plan.json --catalogue --stacks --cantilever
+```
+
+Without these switches, lint uses the upstream optimizer. With them it also checks catalogued side-by-side replacements, plain vertical stacks, and plate-seat projections. These are suggestions and observations: lint does not change models, run a simulation, or decide whether a build passes. See the [CLI guide](docs/agent/reference/cli.md#optional-consolidation-rules), [S4 catalogue review](bench/design-lint/catalogue-s4.md) and [integration test results](bench/design-lint/integration-current.md).
+
 ## Install - Dockerized v0.6.0
 
 > [!IMPORTANT]
