@@ -310,6 +310,10 @@ Suggest fewer parts using rectangular and slope runs with seam and connection ev
 - `FILE`: Nova plan, MPD or LDR to inspect read-only
 - `--max-candidates`: Limit assessed proposals (default: all)
 - `--report`: Also write JSON to a new file (never overwrite)
+- `--catalogue`: Also assess fingerprinted lateral replacement pairs
+- `--stacks`: Also assess fingerprinted vertical stacks of plain parts
+- `--cantilever`: Screen observed plate-seat geometry (not a load test)
+- `--cantilever-index`: Enable the screen and include nonprojecting observation N (physical occurrence index)
 
 ### `build`
 
@@ -320,6 +324,10 @@ Build a validated MPD from a JSON plan
 - `--report`
 - `--force`: Replace an existing MPD after successful validation
 - `--no-lint`: Disable design suggestions after a successful build
+- `--catalogue`: Also assess fingerprinted lateral replacement pairs
+- `--stacks`: Also assess fingerprinted vertical stacks of plain parts
+- `--cantilever`: Screen observed plate-seat geometry (not a load test)
+- `--cantilever-index`: Enable the screen and include nonprojecting observation N (physical occurrence index)
 - `--detail {summary,full}` (default summary)
 - `--contacts {auto,all,none}` (default auto): auto computes contacts for at most 500 physical placements; scope larger models to sections
 - `--limit` (default 200): Maximum instance/contact/pair/component rows (does not limit checks)

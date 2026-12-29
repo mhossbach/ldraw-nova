@@ -129,3 +129,15 @@ def test_merge_budget_and_selection_do_not_change_screen(tmp_path, official):
     assert full['cantilever']['outcomes']['projection'] == 1
     assert 'cantilever' not in lint(path, official)
     assert path.read_bytes() == original
+
+
+def test_build_contacts_none_withholds_screen_not_build(tmp_path, official):
+    path = plan_file(tmp_path/'deck.json', end_held())
+    report = tmp_path/'report.json'
+    run = subprocess.run([sys.executable, '-m', 'ldraw_tools.cli', 'build', str(path), '--cantilever',
+                          '--contacts', 'none', '--report', str(report)], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    build = json.loads(report.read_bytes())
+    assert build['written'] and path.with_suffix('.mpd').is_file()
+    result = build['lint']['cantilever']
+    assert result['outcomes'] == {'contacts_not_checked': 1} and result['findings'] == []

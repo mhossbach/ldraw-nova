@@ -35,6 +35,26 @@ def positive(value):
     return value
 
 
+def occurrence_index(value):
+    value = int(value)
+    if value < 0:
+        raise argparse.ArgumentTypeError('occurrence index must be non-negative')
+    return value
+
+
+def lint_options(c):
+    c.add_argument('--catalogue', action='store_true', help='Also assess fingerprinted lateral replacement pairs')
+    c.add_argument('--stacks', action='store_true', help='Also assess fingerprinted vertical stacks of plain parts')
+    c.add_argument('--cantilever', action='store_true', help='Screen observed plate-seat geometry (not a load test)')
+    c.add_argument('--cantilever-index', type=occurrence_index, metavar='N',
+                   help='Enable the screen and include nonprojecting observation N (physical occurrence index)')
+
+
+def lint_settings(args):
+    return dict(catalogue=args.catalogue, stacks=args.stacks,
+                cantilever=args.cantilever, cantilever_index=args.cantilever_index)
+
+
 def geometry_options(c, *, detail="full"):
     c.add_argument("--detail", choices=["summary", "full"], default=detail)
     c.add_argument("--contacts", choices=["auto", "all", "none"], default="auto", help="auto computes contacts for at most 500 physical placements; scope larger models to sections")
@@ -407,12 +427,14 @@ def parser():
     c.add_argument("file", help="Nova plan, MPD or LDR to inspect read-only")
     c.add_argument("--max-candidates", type=positive, help="Limit assessed proposals (default: all)")
     c.add_argument("--report", dest="lint_report", help="Also write JSON to a new file (never overwrite)")
+    lint_options(c)
     c = commands.add_parser("build", help="Build a validated MPD from a JSON plan")
     c.add_argument("plan")
     c.add_argument("--output", help="MPD path (default: NAME.mpd beside NAME.plan.json or NAME.json)")
     c.add_argument("--report")
     c.add_argument("--force", action="store_true", help="Replace an existing MPD after successful validation")
     c.add_argument("--no-lint", action="store_true", help="Disable design suggestions after a successful build")
+    lint_options(c)
     geometry_options(c, detail="summary")
     output_options(c)
     individual = {"validate": "Check an MPD's source and, with --geometry, its assembly geometry",
@@ -645,7 +667,7 @@ def run(args):
     parts = get_parts(library, refresh=args.command == "index", shadows=[] if args.no_shadow else args.shadow)
     if args.command == "lint":
         from .design_lint import lint
-        report = lint(args.file, parts, max_candidates=args.max_candidates)
+        report = lint(args.file, parts, max_candidates=args.max_candidates, **lint_settings(args))
         if args.lint_report:
             with Path(args.lint_report).open("x", encoding="utf-8") as target:
                 target.write(dumps(report) + "\n")
@@ -1001,7 +1023,8 @@ def run(args):
                 try:
                     from .design_lint import lint_checked
                     report['lint'] = lint_checked(args.plan, model, parts, plan, report,
-                                                  snapshots[0] if snapshots else None, match_contacts=args.contacts != 'none')
+                                                  snapshots[0] if snapshots else None, match_contacts=args.contacts != 'none',
+                                                  **lint_settings(args))
                 except Exception as exc:
                     report['lint'] = dict(coverage=dict(status='unavailable'), error=f'{type(exc).__name__}: {exc}')
         elif text:

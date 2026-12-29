@@ -12,6 +12,21 @@ Both commands assess all eligible candidates by default. Standalone `--max-candi
 
 Run `./ldraw-agent lint MODEL.plan.json`, `lint MODEL.mpd` or `lint MODEL.ldr` for the same report directly. The rule `design.merge-rectangular` considers straight runs of two to four plain bricks, plates or tiles. `design.merge-slope` widens aligned 18°, 31°, 33°, 45° and 65° slopes and the reviewed curved pair 11477/15068. A shared inclination alone does not establish a match. Decorated moulds and unsupported sizes are excluded. Mixed reports use `rule: design.merge-runs`. Read each candidate's `rule` and `family` and the counts in `rules`.
 
+### Optional consolidation rules
+
+`lint FILE --catalogue --stacks` enables two independent rules. The same flags on `build PLAN` add advice to the build report; `--no-lint` still disables the entire advisory stage. With neither flag the default is the upstream rectangular/slope optimizer.
+
+- `--catalogue` (`design.merge-catalogue`): a bounded table of lateral pairs matched at their stored relative poses. The table was generated offline from sampled exterior depths and raw connector layouts. A similar silhouette is not a guarantee of matching internal geometry, colour availability, or strength.
+- `--stacks` (`design.merge-stack`): two or three identical plain bricks, or three identical plain plates, on the same local footprint. Only verified internal stud seats can disappear. External occupied sites must still survive in every installed copy, including when two simultaneous replacements touch.
+
+Both rules require current source and replacement fingerprints and the supported reader. A change to installed geometry or shadow data can withhold an assessment. Don't override the check. Candidates compete with ordinary runs in the **same** disjoint selection; never add the savings from separate lint runs. Look for `conditional`, `unassessed` and visible seams before deciding whether to try an edit.
+
+### Plate-seat geometry (separate from optimization)
+
+`lint FILE --cantilever` reports installed plain-plate observations under `cantilever`, using the **original** scene. `--cantilever-index N` also retains an otherwise nonprojecting observation for physical occurrence N (zero-based). A bridge held at both ends can have no corner projection yet a wide empty strip; it is not counted as a projection. `outcomes` distinguishes missing or unsupported seat evidence from measured geometry. Build accepts the same flags; `build --contacts none` does not match seats just to produce observations.
+
+Read `section_stages` for seats available by that local instruction step and `completed` for all observed seats, including peers in other sections. The envelope uses pitch cells around both top and bottom seats; potential seats are evidence from the matcher, not confirmed supports. The screen does not estimate forces, clutch strength, or safety. It never runs MuJoCo, changes buildability, or selects an edit. Recompute it on the final MPD if steps or sections changed.
+
 ### Choosing edits
 
 - `optimization.recommended` lists one-based candidate numbers. Look them up by `number` or filter `candidates` on `selected`. Only these disjoint edits count toward `parts_saved`, `resulting_parts` and `percent_saved`. Each edit saves the number of removed placements times `affected_copies`. The selection prioritizes apparently concealed seams, mechanical evidence, savings and fewer source changes. Intersecting rows compete in priority order. The estimate can fall short of a global optimum.

@@ -89,11 +89,17 @@ def lint_summary(lint, *, quiet=False):
     if 'error' in lint:
         return dict(out, error=lint['error'])
     out['counts'] = lint['counts']
+    if 'cantilever' in lint:
+        out['cantilever_outcomes'] = lint['cantilever']['outcomes']
     if 'optimization' in lint:
         plan = lint['optimization']
         out['optimization'] = {key: plan[key] for key in
                                ('original_parts', 'parts_saved', 'resulting_parts', 'percent_saved', 'visual_review')}
         out['optimization']['edits'] = len(plan['recommended'])
+        if {'design.merge-catalogue', 'design.merge-stack'} & lint.get('rules', {}).keys():
+            conditional = [c for c in lint['candidates'] if c.get('selected') and c['status'] == 'conditional']
+            out['optimization'].update(conditional_edits=len(conditional),
+                                       conditional_parts_saved=sum(c['parts_saved'] for c in conditional))
         out['optimization_coverage'] = {key: lint['optimization_coverage'][key]
                                         for key in ('supported', 'unsupported')}
         if not quiet:
