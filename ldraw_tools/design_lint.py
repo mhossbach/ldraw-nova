@@ -11,6 +11,7 @@ import numpy as np
 from ldraw import Matrix, Model, Piece, Vector
 from ldraw.lines import Comment, MetaCommand
 
+from . import lint_catalogue
 from .builder import load_plan
 from .collision import TOLERANCE, collision_pairs
 from .common import jsonable, normalized
@@ -22,7 +23,7 @@ from .lint_plan import PlanDependencies
 from .contact_index import FrameIndex
 from .lint_scene import LintSceneIndex, by_owner
 from .lint_appearance import Visibility, slope_matches
-from .lint_runs import EPS, FAMILY, RECTANGLE, SLOPE, SUPPORTED, adjacent_pairs as adjacent_pairs, discover
+from .lint_runs import CATALOGUE, EPS, FAMILY, RECTANGLE, SLOPE, STACK, SUPPORTED, adjacent_pairs as adjacent_pairs, discover
 from .lint_selection import Choice, recommend
 from .validation import validate_file, validate_text
 from .workflow import build_checked, check_model
@@ -71,6 +72,29 @@ def seats(items, contacts):
     return occupied, None
 
 
+def source_seats(group, contacts, rule, row):
+    """Only a verified stack may lose seats, and only within this installed copy."""
+    old, issue = seats(group, contacts)
+    if issue or rule is None or 'lift' not in rule:
+        return old, issue
+    down = np.asarray(group[0].occurrence.matrix.rows)[:, 1]
+    ordered = sorted(group, key=lambda o: down @ jsonable(o.occurrence.position))
+    ids = {o.index for o in group}
+    internal = Counter((o.index, peer.index) for o in group for _, peer, _, _ in contacts[o.index]
+                       if peer.index in ids)
+    x, z = rule['span']
+    expected = {(a.index, b.index): (x//20)*(z//20) for a, b in zip(ordered, ordered[1:])}
+    if internal != {**expected, **{(b, a): n for (a, b), n in expected.items()}}:
+        return old, 'unverified_stack_interface'
+    # Each internal seat is recorded at both ends. Report its grade once.
+    grades = Counter(status for a, b in expected for _, peer, _, status in contacts[a] if peer.index == b)
+    row['internal_seats_removed'] = dict(grades)
+    row['caveats'].append('stack_interfaces_removed')
+    if grades['potential']:
+        row['caveats'].append('potential_contact')
+    return {key: site for key, site in old.items() if key[0] not in ids}, None
+
+
 def compare_sites(old, new, paths, row):
     row.update(occupied_sites_before=len(old), occupied_sites_after=len(new),
                lost_sites=len(old.keys() - new.keys()), gained_sites=len(new.keys() - old.keys()),
@@ -102,7 +126,7 @@ def compare_sites(old, new, paths, row):
         return 'occupied_pose_changed'
     if weaker:
         row['caveats'].append('weaker_contact_evidence')
-    if row['potential_after']:
+    if row['potential_after'] and 'potential_contact' not in row['caveats']:
         row['caveats'].append('potential_contact')
     return None
 
@@ -207,7 +231,21 @@ def trial_neighbourhood(index, changed, trials, regular, reference):
     return after, collisions, difference
 
 
-def assess(index, copies, target, regular, paths, steps, *, reference, trials=None):
+def trial_profiles(regular, rules):
+    """A verified stack has the same rectangular body as its contiguous source lifts.
+
+    Compare like body boxes, not a new stud-inclusive box against old body boxes.
+    Leave the original scene, registry and all non-stack trials alone.
+    """
+    extra = {}
+    for rule in rules:
+        if rule and 'lift' in rule and rule['target'] not in regular:
+            x, z = rule['span']
+            extra[rule['target']] = dict(x_studs=x//20, z_studs=z//20, height=rule['lift']*rule['count'])
+    return {**regular, **extra} if extra else regular
+
+
+def assess(index, copies, target, regular, paths, steps, *, reference, trials=None, catalogue=None):
     """Overlay every installed copy together, then report evidence per copy."""
     members = {group[0].index: tuple(o.index for o in group) for group in copies}
     changed = {i for pair in members.values() for i in pair}
@@ -218,11 +256,11 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
         first = group[0]
         idx = first.index
         row = rows[idx] = dict(placement_paths=[paths[o.index] for o in group], caveats=[])
-        old, issue = seats(group, index.contacts)
+        old, issue = source_seats(group, index.contacts, catalogue, row)
         before[idx] = old
         if not all(complete_ports(o) for o in group):
             issue = 'incomplete_member_connectors'
-        if any(peer in changed for peer, _ in old):
+        if (catalogue is None or not issue) and any(peer in changed for peer, _ in old):
             issue = 'interacting_members_or_copies'
         if issue:
             row['original_issue'] = issue
@@ -239,6 +277,13 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
         if new is None or not complete_ports(new):
             row['replacement_issue'] = 'incomplete_replacement_geometry_or_connectors'
             decisions.append(('unassessed', row['replacement_issue']))
+        elif catalogue is not None:
+            if not all(lint_catalogue.current(item, index.surface_checks) for item in (*group, new)):
+                row['replacement_issue'] = 'stale_pair_catalogue'
+                decisions.append(('unassessed', row['replacement_issue']))
+            row['caveats'].append('sampled_exterior')
+            if catalogue['layout'] == 'different':
+                row['caveats'].append('connector_layout_changed')
         elif first.occurrence.part_code.casefold() not in FAMILY:
             for item in (*group, new):
                 code = item.occurrence.part_code.casefold()
@@ -251,8 +296,12 @@ def assess(index, copies, target, regular, paths, steps, *, reference, trials=No
         if new is not None:
             trials[idx] = new
 
+    if any(row.get('replacement_issue') == 'stale_pair_catalogue' for row in rows.values()):
+        return 'unassessed', 'stale_pair_catalogue', list(rows.values())
+
     if len(trials) == len(copies):
-        after, collisions, remote_change = trial_neighbourhood(index, changed, trials, regular, reference)
+        trial_bodies = trial_profiles(regular, [catalogue]) if not decisions else regular
+        after, collisions, remote_change = trial_neighbourhood(index, changed, trials, trial_bodies, reference)
         if remote_change:
             # This witness concerns the joint overlay of all copies.
             next(iter(rows.values()))['stationary_sites_changed'] = {
@@ -326,7 +375,7 @@ def validate_ldraw(path, parts):
     return model, diagnostics
 
 
-def lint(path, parts, *, max_candidates=None, reference=False):
+def lint(path, parts, *, max_candidates=None, reference=False, catalogue=False, stacks=False):
     path = Path(path)
     plan = None
     snapshots = []
@@ -341,22 +390,32 @@ def lint(path, parts, *, max_candidates=None, reference=False):
     else:
         raise ValueError('lint expects a Nova JSON plan, MPD or LDR')
     return lint_checked(path, model, parts, plan, checked, snapshots[0] if snapshots else None,
-                        max_candidates=max_candidates, reference=reference)
+                        max_candidates=max_candidates, reference=reference, catalogue=catalogue, stacks=stacks)
 
 
 def lint_checked(path, model, parts, plan, checked, baseline, *, max_candidates=None,
-                 match_contacts=True, reference=False):
+                 match_contacts=True, reference=False, catalogue=False, stacks=False):
     """Assess the already validated model. Build validation owns its verdict and diagnostics."""
     report = dict(rule=RECTANGLE, physical_validity='not_proven', part_colour_availability='unknown',
                   caveat_descriptions=CAVEATS.copy(), validation={k: checked[k] for k in ('checks_passed', 'diagnostics')}, candidates=[],
                   counts=dict(accepted=0, conditional=0, rejected=0, unassessed=0), reasons={}, skipped_adjacencies=Counter(),
                   assessment_budget=max_candidates, budget_exhausted=False)
+    if catalogue or stacks:
+        report['caveat_descriptions'].update(
+            sampled_exterior='Catalogue comparison uses sampled surfaces, not solid equivalence. Inspect recesses, '
+                             'the underside and intentional details on every copy.',
+            connector_layout_changed='The recorded connector layouts differ. Check unused sites and future attachments '
+                                     'as well as measured engagements.')
+    if stacks:
+        report['caveat_descriptions']['stack_interfaces_removed'] = (
+            'Only the external sites are compared. Inspect the removed internal joints, horizontal seams, '
+            'intended separation and assembly sequence.')
     if not checked['checks_passed']:
         return report
     if baseline is None and not reference:
         raise ValueError('Validated geometry snapshot unavailable')
     result = evaluate_runs(path, model, parts, plan, checked.get('source_map'), max_candidates, report,
-                           baseline, match_contacts=match_contacts)
+                           baseline, match_contacts=match_contacts, catalogue=catalogue, stacks=stacks)
     geometry = checked['geometry']
     missing = geometry['occurrence_count'] - geometry['connection_coverage']['complete']
     incomplete = missing or result['counts']['unassessed'] or not match_contacts
@@ -380,7 +439,8 @@ def matched_index(baseline):
     return LintSceneIndex(baseline)
 
 
-def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, baseline=None, *, match_contacts=True):
+def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, baseline=None, *,
+                  match_contacts=True, catalogue=False, stacks=False):
     """Enumerate proposals per definition and assess each against the original whole assembly."""
     regular = profiles()
     reference = baseline is None
@@ -409,19 +469,21 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
                 group_sections.add(name)
                 break
     uses = defaultdict(lambda: defaultdict(dict))
+    eligible = SUPPORTED.keys() | lint_catalogue.catalogue()[0].keys() if catalogue else SUPPORTED
+    families = Counter()
     paths, steps, cache = {}, {}, {}
     for item in scene.occurrences:
         occ = item.occurrence
         indices = tuple(placement_path(occ, cache))
         paths[item.index] = indices
         steps[item.index] = rotation_steps.get(id(occ.piece), occ.source_step)
-        if occ.part_code.casefold() in SUPPORTED and normalized(occ.reference) not in definitions:
+        code = occ.part_code.casefold()
+        if code in eligible and normalized(occ.reference) not in definitions:
             uses[occ.source_model.name][indices[:-1]][indices[-1]] = item
+            families[SUPPORTED.get(code, 'catalogue')] += 1
     report['occurrences'] = scene.occurrence_count
-    report['eligible_occurrences'] = sum(len(members) for instances in uses.values() for members in instances.values())
+    report['eligible_occurrences'] = families.total()
     dependencies = PlanDependencies(plan) if plan else None
-    families = Counter(SUPPORTED[o.occurrence.part_code.casefold()] for instances in uses.values()
-                       for group in instances.values() for o in group.values())
     report['optimization_coverage'] = dict(supported=report['eligible_occurrences'],
                                            unsupported=scene.occurrence_count-report['eligible_occurrences'],
                                            families=dict(sorted(families.items())))
@@ -429,7 +491,10 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
     assessed = 0
     for section, instances in sorted(uses.items()):
         members = next(iter(instances.values()))
-        for run in discover(members, regular, report['skipped_adjacencies']):
+        skipped = report['skipped_adjacencies']
+        runs = (lint_catalogue.runs(members, regular, skipped, lateral=catalogue, stacks=stacks)
+                if catalogue or stacks else discover(members, regular, skipped))
+        for run in runs:
             target = run.target
             copies = [tuple(instance[i] for i in run.members) for instance in instances.values()]
             locations = [source_location(item, path, source_map, steps[item.index]) for item in copies[0]]
@@ -470,7 +535,7 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
                     trials = {}
                     assessed += 1
                     status, reason, evidence = assess(index, copies, target, regular, paths, steps,
-                                                      reference=reference, trials=trials)
+                                                      reference=reference, trials=trials, catalogue=run.catalogue)
             placement = dict(target, colour=locations[0].get('authored_colour', colour))
             if plan and 'id' in locations[0]:
                 placement['id'] = locations[0]['id']
@@ -478,6 +543,10 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
                              status=status, reason=reason, section=section, placements=locations,
                              replacement=placement, effective_colours=effective,
                              affected_copies=len(copies), evidence=evidence)
+            if run.catalogue is not None:
+                candidate['discovery'] = {key: run.catalogue[key] for key in
+                                          ('layout', 'removed', 'added', 'top_changed', 'bottom_changed',
+                                           'seam_changes', 'contact_samples', 'lift', 'count') if key in run.catalogue}
             if reason == 'incompatible_surface':
                 candidate['visual_impact'] = 'incompatible'
             if status in ('accepted', 'conditional'):
@@ -496,10 +565,16 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
                 choices.append(Choice(run, candidate, trials, copies))
             report['candidates'].append(candidate)
             report['counts'][status] += 1
+    rules = [RECTANGLE, SLOPE]
+    if catalogue:
+        rules.append(CATALOGUE)
+    if stacks:
+        rules.append(STACK)
     report['rules'] = {rule: dict(Counter(c['status'] for c in report['candidates'] if c['rule'] == rule))
-                       for rule in (RECTANGLE, SLOPE)}
-    if report['rules'][SLOPE]:
-        report['rule'] = 'design.merge-runs' if report['rules'][RECTANGLE] else SLOPE
+                       for rule in rules}
+    active = [rule for rule, counts in report['rules'].items() if counts]
+    if active:
+        report['rule'] = 'design.merge-runs' if len(active) > 1 else active[0]
     report['assessment_coverage'] = dict(discovered=len(report['candidates']), evaluated=assessed,
                                          decided=len(report['candidates']) - report['counts']['unassessed'])
     report['optimization'] = recommend(choices, scene.occurrence_count,
@@ -510,13 +585,14 @@ def evaluate_runs(path, model, parts, plan, source_map, max_candidates, report, 
 
 def combined_check(index, edits, paths, regular, reference):
     """Compare simultaneous replacements, including contacts between two new parts."""
-    members, trials, owners = {}, {}, {}
+    members, trials, owners, rules = {}, {}, {}, {}
     for edit in edits:
         trials.update(edit.trials)
         for group in edit.copies:
             first = group[0].index
             members[first] = tuple(o.index for o in group)
             owners[first] = edit.number
+            rules[first] = edit.run.catalogue
     changed = {i: first for first, group in members.items() for i in group}
     if len(edits) == 1:
         count = sum(row['occupied_sites_after'] for row in edits[0].candidate['evidence'])
@@ -536,8 +612,10 @@ def combined_check(index, edits, paths, regular, reference):
                 for (peer, feature), site in occupied.items()}
 
     for first, new in trials.items():
-        old, _ = seats([index.original[i] for i in members[first]], index.contacts)
+        old, original_issue = source_seats([index.original[i] for i in members[first]], index.contacts,
+                                           rules[first], dict(caveats=[]))
         occupied, issue = seats((new,), after)
+        issue = original_issue or issue
         old_keys, new_keys = remap(old), remap(occupied)
         if len(old_keys) != len(old) or len(new_keys) != len(occupied):
             issue = 'ambiguous_occupation'
@@ -552,7 +630,7 @@ def combined_check(index, edits, paths, regular, reference):
     # Only replacement-to-replacement geometry is new. The individual
     # trials already compared each stationary neighbour in this exact pose.
     joint = replace(index.scene, occurrences=tuple(trials[k] for k in sorted(trials)))
-    for hit in collision_pairs(joint, regular):
+    for hit in collision_pairs(joint, trial_profiles(regular, rules.values())):
         a, b = hit['instances']
         if hit['status'] == 'oriented_bounds_separated':
             continue
